@@ -5,7 +5,7 @@ Baggage Control is a personal holiday packing app for one person on an iPhone. I
 ## App name
 
 - The app is called Baggage Control. Use this name in the page title, the manifest `name` and `short_name`, and the header of the Trips screen.
-- The repository is called `baggage-control`.
+- The repository is called `Baggage-Control`.
 - Check in phase 0 how the name appears under the home-screen icon, since iPhone may shorten long names.
 
 This file is the source of truth for every build session. Update it when a decision changes.
@@ -111,6 +111,23 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 ## Look
 
 One fixed light theme with a standard text size. Touch targets at least 44 by 44 points. Mobile layout only.
+
+- **Aesthetic.** Soft minimalism, quiet luxury, Mediterranean travel. Packing should feel like the beginning of the holiday, not another administrative task.
+- **Colour.** Mostly Soft Ivory (`#F7F5EF`, app background) and Pure White (`#FFFFFF`, cards, inputs, sheets). Olive is used sparingly and on purpose.
+
+  | Name | Value | Use |
+  |---|---|---|
+  | Signature Olive | `#626B46` | Primary buttons, active tab, brand identity |
+  | Soft Sage | `#A6AD92` | Progress fill, illustrations. Never text |
+  | Warm Sand | `#DFD2BE` | Secondary cards, category backgrounds |
+  | Soft Ivory | `#F7F5EF` | Main app background |
+  | Pure White | `#FFFFFF` | Cards, inputs, elevated surfaces |
+  | Deep Charcoal | `#30352D` | Primary text and headings |
+  | Muted Terracotta | `#AA7057` | Warning fills, borders and icons. Never small text; warning text uses `#8F5A43` |
+
+- **Typography.** Manrope throughout, self-hosted (Latin and Latin Extended) so it works offline.
+- **Voice.** Sophisticated, organised, reassuring, subtly witty. Like a stylish friend who travels often: an occasional dry line, never a joke in every message, and never at the cost of clarity in warnings or errors.
+- **Where it lives.** All colours, fonts, radii and spacing are in `src/theme.ts`. Nothing else hard-codes them.
 
 ## Phases
 
