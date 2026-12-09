@@ -1,17 +1,19 @@
 // One trip: header with the packed count and Edit, Duplicate and Delete, then
-// four tabs. Packing and Bags are built in phase 4 and Occasions in phase 5.
-// Tasks is still a read-only list (phase 6).
+// four tabs. Packing and Bags are built in phase 4, Occasions in phase 5 and
+// Tasks in phase 6.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { BagsTab } from '../components/BagsTab';
 import { OccasionsTab } from '../components/OccasionsTab';
 import { PackingTab } from '../components/PackingTab';
 import { Sheet } from '../components/Sheet';
+import { TasksTab } from '../components/TasksTab';
 import { db } from '../db/db';
 import type { Trip } from '../db/types';
 import { isLive, liveContext } from '../rules/context';
 import { addDays, nights, todayLocal } from '../rules/dates';
 import { packedCount } from '../rules/progress';
+import { sortTasks } from '../rules/tripTasks';
 import { endKeepingLength, validateDates } from '../trips/draft';
 import { formatDateRange, nightsLabel } from '../trips/format';
 import { deleteTripInDb, duplicateTripInDb } from '../trips/store';
@@ -20,10 +22,11 @@ import type { TripsRoute, TripTab } from './tripsRoute';
 async function loadTripView(tripId: string) {
   const trip = await db.trips.get(tripId);
   if (!trip || trip.deletedAt !== null) return { trip: null };
-  const [bags, items, tasks, categories, masterItems, tags, occasions] = await Promise.all([
+  const [bags, items, tasks, taskTemplates, categories, masterItems, tags, occasions] = await Promise.all([
     db.bags.where('tripId').equals(tripId).toArray(),
     db.tripItems.where('tripId').equals(tripId).toArray(),
     db.tripTasks.where('tripId').equals(tripId).toArray(),
+    db.taskTemplates.toArray(),
     db.categories.toArray(),
     db.masterItems.toArray(),
     db.tags.toArray(),
@@ -33,7 +36,10 @@ async function loadTripView(tripId: string) {
     trip,
     bags: bags.filter(isLive).sort((a, b) => a.order - b.order),
     items: items.filter(isLive),
-    tasks: tasks.filter(isLive).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+    // Live tasks in order for the list, and every task (deleted ones too) so Add task can offer ones removed earlier.
+    tasks: sortTasks(tasks),
+    allTasks: tasks,
+    taskTemplates,
     categories,
     masterItems,
     tags,
@@ -58,7 +64,7 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
   }, [missing, go]);
 
   if (!data || !data.trip) return null;
-  const { trip, bags, items, tasks, categories, masterItems, tags, occasions } = data;
+  const { trip, bags, items, tasks, allTasks, taskTemplates, categories, masterItems, tags, occasions } = data;
   // The overall count always covers every line, whatever the Packing tab is hiding (rule 9).
   const count = packedCount(items);
   const percent = count.total === 0 ? 0 : Math.round((count.packed / count.total) * 100);
@@ -130,24 +136,7 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
         <OccasionsTab trip={trip} bags={bags} items={items} categories={categories} tags={tags} occasions={occasions} go={go} />
       )}
 
-      {tab === 'tasks' &&
-        (tasks.length === 0 ? (
-          <div className="card">
-            <p className="muted">No tasks on this trip.</p>
-          </div>
-        ) : (
-          <ul className="card list">
-            {tasks.map((task) => (
-              <li key={task.id}>
-                <div className="row">
-                  <span className="row-main">
-                    <span className="row-name">{task.name}</span>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ))}
+      {tab === 'tasks' && <TasksTab tripId={trip.id} tasks={tasks} allTasks={allTasks} templates={taskTemplates} tags={tags} />}
 
       {sheet === 'duplicate' && (
         <DuplicateSheet

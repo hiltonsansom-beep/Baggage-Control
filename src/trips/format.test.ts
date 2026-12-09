@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { describeTripChange, formatDate, formatDateRange, formatOccasionLabel, nightsLabel, plural } from './format';
+import {
+  describeTripChange,
+  formatDate,
+  formatDateRange,
+  formatOccasionLabel,
+  nightsLabel,
+  occasionDateWarningText,
+  plural,
+} from './format';
 
 describe('trip text', () => {
   it('formats a date without being thrown by the time zone', () => {
@@ -34,5 +42,14 @@ describe('trip text', () => {
     expect(describeTripChange({ addedItems: 0, removedItems: 0, addedTasks: 0, removedTasks: 0 })).toBe(
       'Trip saved. Added 0 items and 0 tasks. Removed 0 items and 0 tasks.',
     );
+  });
+
+  it('words the occasion date warning, and says nothing for a date inside the trip', () => {
+    const trip = { startDate: '2027-07-01', endDate: '2027-07-08' };
+    expect(occasionDateWarningText('2027-06-30', trip)).toBe('This date is before the trip starts on 1 Jul 2027.');
+    expect(occasionDateWarningText('2027-07-09', trip)).toBe('This date is after the trip ends on 8 Jul 2027.');
+    expect(occasionDateWarningText('2027-07-01', trip)).toBeNull();
+    expect(occasionDateWarningText('2027-07-08', trip)).toBeNull();
+    expect(occasionDateWarningText('', trip)).toBeNull();
   });
 });

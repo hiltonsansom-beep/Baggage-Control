@@ -36,11 +36,11 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 | Packing tab | The checklist. Category view or bag view. Hide-ticked toggle. Search box. Filters for category, tag and to buy. Counts per group |
 | Bags tab | List of bags with name and kind. Add, rename, change kind, delete. On me is built in and cannot be deleted |
 | Occasions tab | Occasions in date order. Each shows name, date, optional time, note and its items. Add, edit, delete |
-| Tasks tab | The trip's tasks with ticks. Add a one-off task, remove a task |
+| Tasks tab | The trip's tasks with ticks and a done-of-total count. Add a task from the library or a one-off task, rename a task, remove a task |
 | Trip item sheet | Quantity, bag, to buy, note, remove from trip, save to masterfile (for one-offs). For an occasion item, also its occasion and its description |
 | Add to trip | Masterfile items not on the trip, grouped by category, with search and multi-select. Includes default-off items and items removed earlier. Also a one-off item with name and category |
 | Masterfile | All active items grouped by category, with search and filters for category and tag. Add and edit items. Archive items. Select mode for bulk edit. Archived view with restore |
-| Task library | Task templates with their tags. Add, edit, archive |
+| Task library | Task templates with their tags. Add, edit, archive. Archived view with restore |
 | Settings | Manage activity tags. Export. Import. Storage persistence status |
 
 ## Records
@@ -74,7 +74,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 
 1. **Auto-fill on a new trip.** A master item joins the trip if it is not archived, `defaultOn` is true, and it either has no tags or shares at least one tag with the trip's active tags. Task templates follow the same rule without the `defaultOn` check.
 2. **Snapshot.** A trip item copies name, categoryId, packLast and keepInCabin from its master item when created. Later masterfile edits do not change existing trip items.
-3. **Touched.** A trip item becomes touched when it is ticked, or when its quantity, bag, note or to-buy flag is changed. A trip item added to a trip by hand through Add to trip, whether a masterfile item or a one-off, is touched from the moment it is added, so turning a tag or switch off never removes it. This includes an item added back after the user removed it. Items added by auto-fill, including those added when a tag or switch is turned on, start untouched. A trip task becomes touched when it is ticked or renamed.
+3. **Touched.** A trip item becomes touched when it is ticked, or when its quantity, bag, note or to-buy flag is changed. A trip item added to a trip by hand through Add to trip, whether a masterfile item or a one-off, is touched from the moment it is added, so turning a tag or switch off never removes it. This includes an item added back after the user removed it. Items added by auto-fill, including those added when a tag or switch is turned on, start untouched. A trip task becomes touched when it is ticked or renamed, or when it is added by hand (rule 18).
 4. **Changing a trip after creation.** When a tag or switch is turned on, matching master items and task templates are added unless they are already on the trip or were removed by the user. When one is turned off, matching items and tasks are removed if they are untouched and no longer match any active tag. Touched ones stay. Saving does not change bags by itself. The flying switch can offer to add or remove bags, as rule 15 describes.
 5. **Removing from a trip.** Sets `deletedAt` and `removedByUser`. The item can be added back through Add to trip, which clears both and also clears its packed tick, so a returning item always needs packing again. Its quantity and note are kept.
 6. **Quantity.** Defaults to 1. Ticking is one tick per line whatever the quantity.
@@ -88,6 +88,8 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 14. **Delete trip.** Deleting asks for confirmation that names the trip, then sets `deletedAt` on the trip and on all its bags, trip items, occasions and trip tasks, so nothing is erased. The trip disappears from every list.
 15. **Flying switch and bags.** When Edit trip turns flying on, offer to add a Cabin bag of kind `cabin` and a Suitcase of kind `hold`, adding only the kinds the trip does not already have. When Edit trip turns flying off, offer to remove the trip's `cabin` and `hold` bags that have no items in them. Bags with items are never removed. The user can decline either offer. The offer is made after the trip is saved, so it reflects any items that saving added or removed.
 16. **Delete occasion.** Deleting asks for confirmation that names the occasion, then sets `deletedAt` on the occasion and on all its occasion items, so nothing is erased. The occasion and its items disappear from every list. Occasion items that were already removed keep their original `deletedAt`.
+17. **Occasion date warning.** When an occasion's date falls before the trip's start date or after its end date, a warning shows on the occasion card and in the occasion form. The warning never blocks saving. It is worked out from the occasion's date and the trip's current dates and is never stored, so it updates when the trip's dates change, including after Duplicate.
+18. **Tasks added by hand.** A task added to a trip by hand, whether from the library or as a one-off, counts as touched from the moment it is added, so turning a tag or switch off never removes it. This includes a task added back after the user removed it. Tasks added by auto-fill, including those added when a tag or switch is turned on, start untouched.
 
 ## Bags and cabin warning
 
@@ -111,7 +113,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 - **Edit trip.** Applies rule 4 and reports how many items and tasks were added and removed. Changing the dates does not move occasions. Saving never changes bags by itself. When the flying switch has changed, an offer about bags follows the save (rule 15).
 - **Duplicate.** Asks for a name (default: the old name with "(copy)"), a start date (default: today) and an end date. Changing the start date moves the end date with it so the trip keeps its length. The copy opens when saved.
 - **Delete.** Records that were already deleted, such as items the user removed earlier, keep their original `deletedAt`. A deleted trip cannot be restored from the app yet.
-- **Trip screen.** The Packing and Bags tabs are fully built in phase 4 (see "Packing and Bags in phase 4" below). The Occasions tab is built in phase 5 (see "Occasions in phase 5" below). The Tasks tab is still a read-only list until phase 6.
+- **Trip screen.** The Packing and Bags tabs are fully built in phase 4 (see "Packing and Bags in phase 4" below). The Occasions tab is built in phase 5 (see "Occasions in phase 5" below). The Tasks tab is built in phase 6 (see "Tasks in phase 6" below).
 - **Staying put.** Switching to another tab and back returns to the same place in Trips.
 
 ## Packing and Bags in phase 4
@@ -135,12 +137,25 @@ Where the sections above are silent, phase 4 builds this.
 Where the sections above are silent, phase 5 builds this.
 
 - **Occasions tab.** An Add occasion button, then the trip's occasions in date order, then time order (an occasion with no time follows the timed ones on the same date), then name. Each shows its name, date, time if set, note and its items, with Edit and Add item buttons.
-- **Occasion form.** A sheet. The name is required, up to 60 characters. The date is required and starts at the trip's start date. The time is optional (`HH:MM`). The note is optional. An occasion's date need not fall within the trip's dates. Delete is in the edit sheet and follows rule 16: it asks first, naming the occasion and saying how many items go with it.
+- **Occasion form.** A sheet. The name is required, up to 60 characters. The date is required and starts at the trip's start date. The time is optional (`HH:MM`). The note is optional. An occasion's date need not fall within the trip's dates, but a warning shows when it does not (rule 17). Delete is in the edit sheet and follows rule 16: it asks first, naming the occasion and saying how many items go with it.
 - **Adding an occasion item (rule 7).** Add item opens a full screen listing every live, non-archived master item grouped by category, with search. Tapping one asks for a description, then adds it. A one-off button asks for a name, a category and a description. The description is optional. After adding you stay on the screen to add more.
 - **What an occasion item is.** Always a new line with `occasionId` and `occasionDescription` set, quantity 1 and no bag. It is added by hand, so it starts touched (rule 3). From a master item it copies name, category, pack last and keep in cabin (rule 2). It is added even when the trip already has a generic line for the same master item, and it never changes that line or its quantity. Rule 4 never adds or removes occasion items.
 - **Occasion item sheet.** Tapping an occasion item, on its occasion or on the Packing tab, opens the trip item sheet. For an occasion item it also shows the occasion label and lets you edit the description. Changing the description does not mark the line touched (rule 3). Removing follows rule 5. Save to masterfile works on one-off occasion items too (rule 12).
 - **Packing tab.** An occasion item is an ordinary line for ticking, counts, hide-ticked, filters and the cabin warning. It sits in its own category in category view and in its own bag in bag view. It shows its description under its name and a label of occasion name and date, in both views. Within a category it follows the generic lines of the same master item, then goes by occasion date and time, then description.
 - **Duplicate.** Occasion items are copied with their occasion (rule 8).
+- **Date warning.** An occasion whose date is outside the trip's dates shows the warning from rule 17 in Deep Terracotta (`#8F5A43`), under its date on the card and under the date field in the form. A date equal to the start date or the end date is inside. The form's warning follows the date field as it is changed. It never stops Save.
+
+## Tasks in phase 6
+
+Where the sections above are silent, phase 6 builds this.
+
+- **Task library.** An Add task button, then the active templates (live, not archived) in order, then name. Each shows its name and its tags, system tags included, or "Every trip" when it has none. Tapping one opens the editor. An Archived button opens the archived view, where each template has a Restore button.
+- **Template form.** A sheet. The name is required, up to 60 characters, and need not be unique. Tags are chosen from the two system tags and the active activity tags, as for master items. A tag that has since been archived and is still on the template shows as "Archived tag" so it can be removed. A template with no tags suits every trip (rule 1). Archive is in the edit sheet.
+- **New and archived templates.** A new template goes at the end of the list: its order is one more than the highest order of any live template, archived ones included. Archiving sets `archived`, never `deletedAt`, and restoring clears it, leaving everything else as it was. An archived template is never auto-filled onto a new trip (rule 1), never added by rule 4 and not offered by Add task, but its tasks stay on existing trips. Editing a template does not change tasks already on trips, as with rule 2.
+- **Tasks tab.** A "done of total" count of the trip's live tasks, which is never part of the packed count (rule 9). Then an Add task button, then the live tasks in order, then name. Tapping a task's circle ticks or unticks it. Ticking marks it touched, and unticking never clears touched (rule 3). Tapping the task opens a sheet to rename it, which marks it touched only if the name changed (rule 3), or to remove it.
+- **Removing a task.** Sets `deletedAt` and `removedByUser`, with no confirmation, as in rule 5. A task made from a template can be added back from Add task. A one-off task cannot, as with a one-off item.
+- **Add task.** A sheet listing the active templates that have no live task on the trip, including those whose task was removed earlier, by the user or by a tag or switch turned off (marked "Removed earlier"). Tapping one adds it, and the sheet stays open for more. A task removed earlier comes back as the same task: `deletedAt`, `removedByUser` and `done` are cleared, and its name and order are kept. Anything else becomes a new task with the template's name and order. Either way the task is touched (rule 18). A one-off task has a name of up to 60 characters, no template, and goes at the end of the list, with an order one more than the highest on the trip. Rule 4 never adds or removes one-off tasks.
+- **Duplicate.** Tasks are copied as rule 8 says.
 
 ## Masterfile and tag behaviour
 
@@ -229,3 +244,5 @@ Sharing, other travellers, weight tracking, photos, return-trip mode, usage summ
 ## Backlog
 
 Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating, bulk edit of flags (default on, pack last, keep in cabin) in select mode, adding, renaming and archiving categories on the phone, recently deleted trips with a restore action, screen tests with a DOM test setup.
+
+Restore a removed occasion item from its occasion card

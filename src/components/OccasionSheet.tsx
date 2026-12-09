@@ -1,14 +1,15 @@
 // Add or edit an occasion (SPEC.md, Screens): name, date, optional time and
 // note. Delete (rule 16) lives here, and always asks first, naming the occasion.
+// A date outside the trip's dates shows a warning (rule 17) that never blocks Save.
 import { useState } from 'react';
 import { draftFromOccasion, emptyOccasionDraft, MAX_OCCASION_NAME_LENGTH, validateOccasionDraft, type OccasionDraft } from '../rules/occasions';
-import type { Occasion } from '../db/types';
-import { plural } from '../trips/format';
+import type { Occasion, Trip } from '../db/types';
+import { occasionDateWarningText, plural } from '../trips/format';
 import { Sheet } from './Sheet';
 
 export function OccasionSheet({
   occasion,
-  defaultDate,
+  trip,
   itemCount,
   onSave,
   onDelete,
@@ -16,15 +17,15 @@ export function OccasionSheet({
 }: {
   /** The occasion being edited, or null when adding. */
   occasion: Occasion | null;
-  /** The date a new occasion starts on. */
-  defaultDate: string;
+  /** The trip's dates: a new occasion starts on the start date, and a date outside them shows a warning. */
+  trip: Pick<Trip, 'startDate' | 'endDate'>;
   /** How many items would go with it if it were deleted. */
   itemCount: number;
   onSave: (draft: OccasionDraft) => Promise<void>;
   onDelete?: () => Promise<void>;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<OccasionDraft>(() => (occasion ? draftFromOccasion(occasion) : emptyOccasionDraft(defaultDate)));
+  const [draft, setDraft] = useState<OccasionDraft>(() => (occasion ? draftFromOccasion(occasion) : emptyOccasionDraft(trip.startDate)));
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +53,9 @@ export function OccasionSheet({
     }
     void run(() => onSave(draft));
   }
+
+  // Rule 17: follows the date field as it changes, and the trip's dates if they change.
+  const dateWarning = occasionDateWarningText(draft.date, trip);
 
   if (confirming && occasion && onDelete) {
     return (
@@ -110,6 +114,11 @@ export function OccasionSheet({
             <input className="input" type="time" value={draft.time} onChange={(e) => set('time', e.target.value)} />
           </label>
         </div>
+        {dateWarning && (
+          <p className="notice warn" role="status">
+            {dateWarning}
+          </p>
+        )}
         {draft.time !== '' && (
           <button type="button" className="button secondary" onClick={() => set('time', '')}>
             Clear time

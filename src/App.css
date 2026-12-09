@@ -621,7 +621,8 @@ div.row {
   cursor: pointer;
 }
 
-.row-name[data-packed='true'] {
+.row-name[data-packed='true'],
+.row-name[data-done='true'] {
   color: var(--color-text-muted);
   text-decoration: line-through;
 }

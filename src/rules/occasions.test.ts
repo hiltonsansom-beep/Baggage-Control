@@ -11,6 +11,7 @@ import {
   newOccasion,
   occasionItemFromMaster,
   occasionItemsOf,
+  occasionDateWarning,
   occasionOneOffItem,
   sortOccasions,
   updateOccasion,
@@ -280,5 +281,47 @@ describe('rule 16: deleting an occasion', () => {
     deleteOccasionRecords(wedding, items, LATER);
     expect(wedding.deletedAt).toBeNull();
     expect(items[0].deletedAt).toBeNull();
+  });
+});
+
+describe('rule 17: occasion date warning', () => {
+  const trip = { startDate: '2027-07-01', endDate: '2027-07-08' };
+
+  it('warns when the date is before the trip starts', () => {
+    expect(occasionDateWarning('2027-06-30', trip)).toBe('before-start');
+    expect(occasionDateWarning('2026-12-31', trip)).toBe('before-start');
+  });
+
+  it('warns when the date is after the trip ends', () => {
+    expect(occasionDateWarning('2027-07-09', trip)).toBe('after-end');
+    expect(occasionDateWarning('2028-01-01', trip)).toBe('after-end');
+  });
+
+  it('does not warn for a date inside the trip, the start and end dates included', () => {
+    expect(occasionDateWarning('2027-07-01', trip)).toBeNull();
+    expect(occasionDateWarning('2027-07-03', trip)).toBeNull();
+    expect(occasionDateWarning('2027-07-08', trip)).toBeNull();
+  });
+
+  it('works for a one-day trip', () => {
+    const oneDay = { startDate: '2027-07-01', endDate: '2027-07-01' };
+    expect(occasionDateWarning('2027-07-01', oneDay)).toBeNull();
+    expect(occasionDateWarning('2027-06-30', oneDay)).toBe('before-start');
+    expect(occasionDateWarning('2027-07-02', oneDay)).toBe('after-end');
+  });
+
+  it('follows the trip’s dates: the same occasion date gains and loses the warning as they change', () => {
+    expect(occasionDateWarning('2027-07-10', trip)).toBe('after-end');
+    expect(occasionDateWarning('2027-07-10', { ...trip, endDate: '2027-07-12' })).toBeNull();
+    expect(occasionDateWarning('2027-07-10', { startDate: '2027-07-11', endDate: '2027-07-18' })).toBe('before-start');
+  });
+
+  it('gives no warning for a date that is not a valid date, since the form’s own check handles that', () => {
+    expect(occasionDateWarning('', trip)).toBeNull();
+    expect(occasionDateWarning('2027-02-30', trip)).toBeNull();
+  });
+
+  it('never blocks saving: a date outside the trip still passes the form check', () => {
+    expect(validateOccasionDraft({ name: 'Wedding', date: '2028-01-01', time: '', note: '' })).toBeNull();
   });
 });
