@@ -122,6 +122,10 @@ h2 {
   color: var(--color-text);
 }
 
+.button.secondary.warn-text {
+  color: var(--color-warning-text);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -440,4 +444,139 @@ div.row {
   background: transparent;
   text-align: left;
   cursor: pointer;
+}
+
+/* ---- Phase 3: trips ---- */
+
+.back {
+  align-self: flex-start;
+  margin-bottom: var(--space-s);
+}
+
+.button.danger {
+  background: var(--color-warning-text);
+}
+
+.progress {
+  display: block;
+  height: var(--space-s);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-pill);
+}
+
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-s);
+}
+
+.trip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.trip-card {
+  width: 100%;
+  min-height: var(--touch-target);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-xs);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.trip-card:focus-visible,
+.segment:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Switches */
+.switch-row {
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: calc(var(--space-xl) + var(--space-l));
+  height: var(--space-xl);
+  margin: 0;
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
+  cursor: pointer;
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: var(--space-xs);
+  left: var(--space-xs);
+  width: calc(var(--space-xl) - var(--space-xs) * 2 - 2px);
+  height: calc(var(--space-xl) - var(--space-xs) * 2 - 2px);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.15s ease;
+}
+
+.switch:checked {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.switch:checked::before {
+  transform: translateX(var(--space-l));
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Trip sections */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-alt);
+}
+
+.segment {
+  min-height: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.segment[aria-selected='true'] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-weight: var(--font-weight-strong);
 }
