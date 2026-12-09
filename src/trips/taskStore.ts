@@ -126,8 +126,8 @@ export interface AddedTaskCounts {
 
 /**
  * Add task: the chosen templates and any one-off tasks, all touched from the
- * moment they are added (rule 18). A task removed earlier comes back as the
- * same task.
+ * moment they are added (rule 18) and with addedByHand set (SPEC.md, Records).
+ * A task removed earlier comes back as the same task.
  */
 export async function addTasksToTrip(
   db: BaggageControlDB,

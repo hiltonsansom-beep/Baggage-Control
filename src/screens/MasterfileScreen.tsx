@@ -89,9 +89,18 @@ export function MasterfileScreen() {
         <div className="card stack">
           <h2>Nothing here yet</h2>
           <p className="muted">
-            Import your seed.json file to bring in your items, categories and tags. It stays on this phone.
+            Import your seed.json file to bring in your items, categories and tags, or a backup you exported earlier
+            to bring everything back. It stays on this phone.
           </p>
-          <ImportBackup chooseLabel="Import seed.json" />
+          <ImportBackup
+            chooseLabel="Import seed.json or a backup"
+            onImported={(counts) =>
+              setMessage({
+                text: `Imported ${plural(counts.masterItems, 'item', 'items')} in ${plural(counts.categories, 'category', 'categories')}. All present and correct.`,
+                problem: false,
+              })
+            }
+          />
         </div>
       </>
     );

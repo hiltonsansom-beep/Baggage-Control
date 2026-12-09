@@ -42,8 +42,11 @@ const tripItems: TripItem[] = [
 ];
 
 const tripTasks: TripTask[] = [
-  { ...stamp, id: 't-check-in', tripId: 'trip-src', templateId: 'task-check-in', name: 'Check in online', done: true, order: 2, touched: true, removedByUser: false },
-  { ...stamp, id: 't-one-off', tripId: 'trip-src', templateId: null, name: 'Book the taxi', done: false, order: 9, touched: false, removedByUser: false },
+  // Added by auto-fill, then ticked, so touched but not added by hand.
+  { ...stamp, id: 't-check-in', tripId: 'trip-src', templateId: 'task-check-in', name: 'Check in online', done: true, order: 2, touched: true, removedByUser: false, addedByHand: false },
+  // Added by hand through Add task: one from the library, one a one-off.
+  { ...stamp, id: 't-wax', tripId: 'trip-src', templateId: 'task-wax-skis', name: 'Wax the skis', done: true, order: 4, touched: true, removedByUser: false, addedByHand: true },
+  { ...stamp, id: 't-one-off', tripId: 'trip-src', templateId: null, name: 'Book the taxi', done: false, order: 9, touched: true, removedByUser: false, addedByHand: true },
 ];
 
 // The toothbrush was archived in the masterfile after the source trip was packed.
@@ -166,9 +169,36 @@ describe('rule 8: duplicate a trip', () => {
     expect(copy.tripItems.find((i) => i.name === 'Beach tent')?.masterItemId).toBeNull();
   });
 
-  it('copies tasks with ticks and touched cleared', () => {
-    expect(copy.tripTasks.map((t) => t.name)).toEqual(['Check in online', 'Book the taxi']);
-    expect(copy.tripTasks.every((t) => !t.done && !t.touched && t.tripId === copy.trip.id)).toBe(true);
+  it('copies every live task with its tick cleared', () => {
+    expect(copy.tripTasks.map((t) => t.name)).toEqual(['Check in online', 'Wax the skis', 'Book the taxi']);
+    expect(copy.tripTasks.every((t) => !t.done && !t.removedByUser && t.tripId === copy.trip.id)).toBe(true);
+  });
+
+  it('rule 8: a task added by hand keeps addedByHand and stays touched, from the library or as a one-off', () => {
+    const byName = (name: string) => copy.tripTasks.find((t) => t.name === name)!;
+    expect(byName('Wax the skis')).toMatchObject({ addedByHand: true, touched: true, templateId: 'task-wax-skis' });
+    expect(byName('Book the taxi')).toMatchObject({ addedByHand: true, touched: true, templateId: null });
+  });
+
+  it('rule 8: every other task has touched reset, even one that was ticked in the source', () => {
+    expect(copy.tripTasks.find((t) => t.name === 'Check in online')).toMatchObject({ addedByHand: false, touched: false });
+    expect(copy.tripTasks.every((t) => t.touched === t.addedByHand)).toBe(true);
+  });
+
+  it('a task stored without addedByHand is treated as not added by hand', () => {
+    const { addedByHand: _dropped, ...older } = tripTasks[1];
+    const result = duplicateTrip({
+      trip: source,
+      bags: [],
+      tripItems: [],
+      occasions: [],
+      tripTasks: [older as TripTask],
+      masterItems,
+      newStartDate: '2028-07-29',
+      newEndDate: '2028-08-12',
+      ctx: testContext(LATER),
+    });
+    expect(result.tripTasks[0]).toMatchObject({ name: 'Wax the skis', addedByHand: false, touched: false });
   });
 
   it('gives every copied record a new id and leaves the source untouched', () => {

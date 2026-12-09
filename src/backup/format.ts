@@ -104,6 +104,8 @@ const FIELDS: { [K in ListName]: Record<string, FieldSpec> } = {
     order: { type: 'number' },
     touched: { type: 'boolean' },
     removedByUser: { type: 'boolean' },
+    // Added in phase 7. Files made before it have none; it is read as false.
+    addedByHand: { type: 'boolean', missing: false },
   },
 };
 

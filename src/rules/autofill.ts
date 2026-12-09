@@ -68,6 +68,7 @@ export function tripTaskFromTemplate(
     order: template.order,
     touched: false,
     removedByUser: false,
+    addedByHand: false,
   };
 }
 
