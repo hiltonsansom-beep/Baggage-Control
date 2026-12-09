@@ -74,7 +74,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 
 1. **Auto-fill on a new trip.** A master item joins the trip if it is not archived, `defaultOn` is true, and it either has no tags or shares at least one tag with the trip's active tags. Task templates follow the same rule without the `defaultOn` check.
 2. **Snapshot.** A trip item copies name, categoryId, packLast and keepInCabin from its master item when created. Later masterfile edits do not change existing trip items.
-3. **Touched.** A trip item becomes touched when it is ticked, or when its quantity, bag, note or to-buy flag is changed. A trip task becomes touched when it is ticked or renamed.
+3. **Touched.** A trip item becomes touched when it is ticked, or when its quantity, bag, note or to-buy flag is changed. A trip item added to a trip by hand through Add to trip, whether a masterfile item or a one-off, is touched from the moment it is added, so turning a tag or switch off never removes it. This includes an item added back after the user removed it. Items added by auto-fill, including those added when a tag or switch is turned on, start untouched. A trip task becomes touched when it is ticked or renamed.
 4. **Changing a trip after creation.** When a tag or switch is turned on, matching master items and task templates are added unless they are already on the trip or were removed by the user. When one is turned off, matching items and tasks are removed if they are untouched and no longer match any active tag. Touched ones stay. Switches do not change bags.
 5. **Removing from a trip.** Sets `deletedAt` and `removedByUser`. The item can be added back through Add to trip, which clears both.
 6. **Quantity.** Defaults to 1. Ticking is one tick per line whatever the quantity.
@@ -98,6 +98,17 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 - The hide-ticked toggle hides ticked lines in both views. A ticked line stays visible for a moment after ticking so a mis-tap can be undone.
 - Filters combine with search. The to-buy filter shows only lines with to buy set.
 - Category order follows the Category records. Items within a category follow master item order, with one-offs at the end in alphabetical order.
+
+## Masterfile and tag behaviour
+
+- **Search.** Ignores case and accents. Every word typed must appear in the item's name, in any order. An empty search matches everything.
+- **Filters.** One category and one tag at a time, either can be left on "All". Search, category and tag combine: an item must pass every one that is set. The tag filter offers the two system tags and the active activity tags.
+- **Lists.** Items are grouped in category order, and within a category by master item order, then name. Empty categories are not shown. The archived view uses the same search and filters.
+- **Adding and editing.** An item needs a name (up to 60 characters) and a category. A new item is default on, has no tags, and goes at the end of its category. Moving an item to another category in the editor also puts it at the end of that category.
+- **Archiving.** Sets `archived`, never `deletedAt`. Restoring clears it and leaves every other field as it was. Archived items keep their tags and trip links (rule 13).
+- **Select mode.** Bulk edit covers tags and categories only: add a tag, remove a tag, or move to another category. Actions apply only to selected items that are currently on screen, so a filter never changes items out of sight. Moved items go to the end of the new category in their existing order.
+- **Tags.** Activity tags can be created, renamed and archived in Settings. A tag name must be unique ignoring case and accents, across all tags including system and archived ones. Archiving hides a tag from new choices (tagging, filtering and, later, trip setup) but items keep it, so restoring brings everything back. The two system tags are shown but cannot be edited or archived.
+- **Categories.** Created only by import. There is no category editing in the app yet.
 
 ## Storage, offline and updates
 

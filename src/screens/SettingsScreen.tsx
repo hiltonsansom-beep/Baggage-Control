@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ImportBackup } from '../components/ImportBackup';
+import { TagManager } from '../components/TagManager';
 import { requestPersistence, type PersistenceResult } from '../storage/persistence';
 
 const PERSISTENCE_TEXT: Record<PersistenceResult, { title: string; detail: string; warn: boolean }> = {
@@ -59,6 +60,11 @@ export function SettingsScreen() {
             <p className="muted">Checking…</p>
           )}
         </div>
+      </section>
+
+      <section className="group">
+        <h2 className="group-title">Tags</h2>
+        <TagManager />
       </section>
 
       <section className="group">
