@@ -5,7 +5,7 @@ Baggage Control is a personal holiday packing app for one person on an iPhone. I
 ## App name
 
 - The app is called Baggage Control. Use this name in the page title, the manifest `name` and `short_name`, and the header of the Trips screen.
-- The repository is called `baggage-control`.
+- The repository is called `Baggage-Control`.
 - Check in phase 0 how the name appears under the home-screen icon, since iPhone may shorten long names.
 
 This file is the source of truth for every build session. Update it when a decision changes.
