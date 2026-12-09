@@ -25,7 +25,11 @@ export async function setItemPacked(db: BaggageControlDB, itemId: string, packed
   });
 }
 
-/** Saves the item sheet. The line becomes touched only if quantity, bag, to buy or note really changed (rule 3). */
+/**
+ * Saves the item sheet. The line becomes touched only if quantity, bag, to buy or
+ * note really changed (rule 3). An occasion item's description is saved too, but
+ * does not count as touching it.
+ */
 export async function saveItemDetails(
   db: BaggageControlDB,
   itemId: string,
@@ -43,7 +47,14 @@ export async function saveItemDetails(
     }
     const next = updateTripItem(
       item,
-      { quantity: details.quantity, bagId: details.bagId, toBuy: details.toBuy, note: details.note.trim() },
+      {
+        quantity: details.quantity,
+        bagId: details.bagId,
+        toBuy: details.toBuy,
+        note: details.note.trim(),
+        // Only an occasion item has a description. A generic line never gets one.
+        ...(item.occasionId !== null && details.description !== undefined ? { occasionDescription: details.description.trim() } : {}),
+      },
       now,
     );
     if (next !== item) await db.tripItems.put(next);

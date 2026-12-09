@@ -19,4 +19,9 @@ export interface ItemDetails {
   bagId: string | null;
   toBuy: boolean;
   note: string;
+  /**
+   * An occasion item's free-text description, such as colour and brand. Only
+   * applied to occasion items. Changing it does not make the line touched (rule 3).
+   */
+  description?: string;
 }

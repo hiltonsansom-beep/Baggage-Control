@@ -105,13 +105,32 @@ describe('adding master items to a trip', () => {
     expect(add(['item-umbrella']).added.map((i) => i.name)).toEqual(['Umbrella']);
   });
 
-  it('brings back an item the user removed as the same line, clearing deletedAt and removedByUser (rule 5)', () => {
+  it('brings back an item the user removed as the same line, clearing deletedAt, removedByUser and the tick (rule 5)', () => {
     const removed = removedByUser('item-ski-socks', { quantity: 3, note: 'Wool', bagId: 'bag-1', toBuy: true, packed: true });
     const { added, revived } = add(['item-ski-socks'], [removed]);
     expect(added).toEqual([]);
     expect(revived).toEqual([
-      { ...removed, deletedAt: null, removedByUser: false, touched: true, updatedAt: LATER },
+      { ...removed, deletedAt: null, removedByUser: false, packed: false, touched: true, updatedAt: LATER },
     ]);
+  });
+
+  it('rule 5: a returning item is unticked, and keeps its quantity, note, bag and to-buy flag', () => {
+    const removed = removedByUser('item-ski-socks', { quantity: 3, note: 'Wool', bagId: 'bag-1', toBuy: true, packed: true });
+    const [back] = add(['item-ski-socks'], [removed]).revived;
+    expect(back).toMatchObject({ packed: false, quantity: 3, note: 'Wool', bagId: 'bag-1', toBuy: true });
+  });
+
+  it('rule 5: an item that was never ticked stays unticked when it returns', () => {
+    const [back] = add(['item-ski-socks'], [removedByUser('item-ski-socks')]).revived;
+    expect(back.packed).toBe(false);
+  });
+
+  it('rule 5: only the line that comes back is unticked, other lines are not changed', () => {
+    const other = line('item-passport', { packed: true });
+    const { revived, added } = add(['item-ski-socks'], [other, removedByUser('item-ski-socks', { packed: true })]);
+    expect(revived).toHaveLength(1);
+    expect(added).toEqual([]);
+    expect(other.packed).toBe(true);
   });
 
   it('also brings back a line a tag switch removed, and makes it touched', () => {

@@ -1,7 +1,8 @@
 // The trip item sheet (SPEC.md, Screens), opened by tapping a line: quantity,
 // bag, to buy and note, plus Remove from trip (rule 5) and, for one-off lines,
-// Save to masterfile (rule 12). Changing quantity, bag, to buy or note marks
-// the line touched (rule 3); that is done by the store, not here.
+// Save to masterfile (rule 12). An occasion item (rule 7) also shows its
+// occasion and lets you edit its description. Changing quantity, bag, to buy
+// or note marks the line touched (rule 3); that is done by the store, not here.
 import { useState } from 'react';
 import { db } from '../db/db';
 import type { Bag, Trip, TripItem } from '../db/types';
@@ -17,6 +18,7 @@ export function TripItemSheet({
   trip,
   bags,
   categoryName,
+  occasionLabel,
   onSaveToMasterfile,
   onRemoved,
   onClose,
@@ -26,6 +28,8 @@ export function TripItemSheet({
   /** The trip's live bags, in order. */
   bags: readonly Bag[];
   categoryName: string;
+  /** For an occasion item: the occasion's name and date. */
+  occasionLabel?: string;
   /** Offered only for one-off lines. */
   onSaveToMasterfile?: () => void;
   onRemoved: (name: string) => void;
@@ -36,10 +40,12 @@ export function TripItemSheet({
   const [bagId, setBagId] = useState<string | null>(bags.some((b) => b.id === item.bagId) ? item.bagId : null);
   const [toBuy, setToBuy] = useState(item.toBuy);
   const [note, setNote] = useState(item.note);
+  const [description, setDescription] = useState(item.occasionDescription);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const warn = hasCabinWarning(trip.flying, { keepInCabin: item.keepInCabin, bagId }, bags);
+  const isOccasionItem = item.occasionId !== null;
   const facts = [categoryName, item.packLast ? 'Pack last' : '', item.keepInCabin ? 'Keep in cabin' : ''].filter(Boolean).join(' · ');
 
   function step(delta: number) {
@@ -65,7 +71,12 @@ export function TripItemSheet({
       return;
     }
     void run(async () => {
-      await saveItemDetails(db, item.id, { quantity, bagId, toBuy, note }, new Date().toISOString());
+      await saveItemDetails(
+        db,
+        item.id,
+        { quantity, bagId, toBuy, note, ...(isOccasionItem ? { description } : {}) },
+        new Date().toISOString(),
+      );
       onClose();
     });
   }
@@ -87,7 +98,22 @@ export function TripItemSheet({
           save();
         }}
       >
+        {occasionLabel && <p className="row-occasion small">{occasionLabel}</p>}
         <p className="muted small">{facts}</p>
+
+        {isOccasionItem && (
+          <label className="field">
+            <span className="field-label">Description</span>
+            <input
+              className="input"
+              type="text"
+              value={description}
+              placeholder="Colour, brand, anything that tells it apart"
+              autoCapitalize="sentences"
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
+        )}
 
         <div className="field" role="group" aria-labelledby="item-quantity-label">
           <span id="item-quantity-label" className="field-label">

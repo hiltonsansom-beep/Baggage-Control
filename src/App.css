@@ -682,3 +682,20 @@ textarea.input {
 .button[data-active='true'] {
   background: var(--color-surface-alt);
 }
+
+/* ---- Phase 5: occasions ---- */
+
+/* An occasion item shows its description under its name, and the occasion's name and date as a label */
+.row-desc {
+  overflow-wrap: anywhere;
+}
+
+.row-occasion {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-strong);
+}
+
+/* A list inside a card (an occasion's items) has no padding of its own */
+.list.flush {
+  padding: 0;
+}

@@ -64,9 +64,10 @@ export interface AddMasterItemsInput {
 
 /**
  * Lines to write for the chosen master items. An item removed earlier comes
- * back as the same line: deletedAt and removedByUser are cleared (rule 5) and
- * nothing else on it changes. Anything else gets a new line from the master
- * item (rule 2). Either way the line is touched from the moment it is added
+ * back as the same line: deletedAt, removedByUser and the packed tick are
+ * cleared (rule 5), so it needs packing again. Its quantity, note, bag and
+ * to-buy flag are kept. Anything else gets a new line from the master item
+ * (rule 2). Either way the line is touched from the moment it is added
  * (rule 3). Items that cannot be added, such as archived ones or ones already
  * on the trip, are skipped.
  */
@@ -84,7 +85,7 @@ export function addMasterItemsToTrip(input: AddMasterItemsInput): { added: TripI
       .filter((i) => isGeneric(i) && !isLive(i) && i.masterItemId === id)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     if (earlier) {
-      revived.push({ ...earlier, deletedAt: null, removedByUser: false, touched: true, updatedAt: ctx.now });
+      revived.push({ ...earlier, deletedAt: null, removedByUser: false, packed: false, touched: true, updatedAt: ctx.now });
     } else {
       added.push({ ...tripItemFromMaster(master, tripId, ctx), touched: true });
     }

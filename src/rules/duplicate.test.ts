@@ -97,11 +97,58 @@ describe('rule 8: duplicate a trip', () => {
     expect(duplicate('2027-06-01', '2027-06-15').occasions[0].date).toBe('2027-06-06');
   });
 
-  it('keeps quantities, notes and bag allocations, and clears ticks, to-buy and touched', () => {
+  it('keeps quantities, notes and bag allocations, and clears ticks and to-buy flags', () => {
     const swim = copy.tripItems.find((i) => i.name === 'Swimsuit')!;
     const suitcase = copy.bags.find((b) => b.name === 'Suitcase')!;
-    expect(swim).toMatchObject({ quantity: 3, note: 'Both blue ones', bagId: suitcase.id, packed: false, toBuy: false, touched: false });
-    expect(copy.tripItems.every((i) => !i.packed && !i.toBuy && !i.touched && !i.removedByUser)).toBe(true);
+    expect(swim).toMatchObject({ quantity: 3, note: 'Both blue ones', bagId: suitcase.id, packed: false, toBuy: false });
+    expect(copy.tripItems.every((i) => !i.packed && !i.toBuy && !i.removedByUser)).toBe(true);
+  });
+
+  it('rule 8: every copied line that has a bag is touched, and every other line is not', () => {
+    const byName = (name: string) => copy.tripItems.find((i) => i.name === name)!;
+    expect(byName('Swimsuit')).toMatchObject({ touched: true }); // in the Suitcase
+    expect(byName('Passport')).toMatchObject({ touched: true }); // On me
+    expect(byName('Beach tent')).toMatchObject({ bagId: null, touched: false });
+    expect(copy.tripItems.every((i) => i.touched === (i.bagId !== null))).toBe(true);
+  });
+
+  it('a line whose bag was not copied loses the bag, so it is not touched', () => {
+    // The wedding shirt sat in a deleted bag in the source.
+    const shirt = copy.tripItems.find((i) => i.occasionDescription === 'White linen')!;
+    expect(shirt).toMatchObject({ bagId: null, touched: false });
+  });
+
+  it('a line that was untouched in the source is touched in the copy once it has a bag', () => {
+    const result = duplicateTrip({
+      trip: source,
+      bags,
+      tripItems: [line('item-swimsuit', 'i-bagged', { bagId: 'bag-case', touched: false }), line('item-sunglasses', 'i-loose', { touched: false })],
+      occasions: [],
+      tripTasks: [],
+      masterItems,
+      newStartDate: '2028-07-29',
+      newEndDate: '2028-08-12',
+      ctx: testContext(LATER),
+    });
+    expect(result.tripItems.map((i) => [i.name, i.touched])).toEqual([
+      ['Swimsuit', true],
+      ['Sunglasses', false],
+    ]);
+  });
+
+  it('a line that was touched in the source but has no bag is not touched in the copy', () => {
+    const result = duplicateTrip({
+      trip: source,
+      bags,
+      tripItems: [line('item-swimsuit', 'i-touched', { touched: true, packed: true, quantity: 2 })],
+      occasions: [],
+      tripTasks: [],
+      masterItems,
+      newStartDate: '2028-07-29',
+      newEndDate: '2028-08-12',
+      ctx: testContext(LATER),
+    });
+    expect(result.tripItems[0]).toMatchObject({ touched: false, packed: false, quantity: 2 });
   });
 
   it('links occasion items to the copied occasion, and drops links to bags that were not copied', () => {
@@ -129,5 +176,81 @@ describe('rule 8: duplicate a trip', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(tripItems[0].packed).toBe(true);
     expect(occasions[0].date).toBe('2027-07-03');
+  });
+});
+
+describe('rule 8: duplicating a trip with occasions and occasion items', () => {
+  const stampOcc = { createdAt: NOW, updatedAt: NOW, deletedAt: null };
+  const dinner: Occasion = { ...stampOcc, id: 'occ-dinner', tripId: 'trip-src', name: 'Dinner', date: '2027-07-05', time: null, note: '' };
+  const goneOccasion: Occasion = { ...stampOcc, id: 'occ-gone', tripId: 'trip-src', name: 'Cancelled', date: '2027-07-06', time: '10:00', note: '', deletedAt: NOW };
+  const wedding = occasions[0];
+
+  const occasionLines: TripItem[] = [
+    // A generic shirt and two wedding shirts: separate lines.
+    line('item-tshirt', 'i-generic-shirt', { quantity: 2 }),
+    line('item-tshirt', 'i-wedding-shirt', { occasionId: 'occ-wedding', occasionDescription: 'Navy linen, Hugo Boss', bagId: 'bag-case', packed: true, toBuy: true, touched: true }),
+    line('item-tshirt', 'i-dinner-shirt', { occasionId: 'occ-dinner', occasionDescription: 'Cream polo' }),
+    // A one-off occasion item.
+    { ...line('item-tshirt', 'i-wedding-hat'), masterItemId: null, name: 'Fascinator', occasionId: 'occ-wedding', occasionDescription: 'Sage green', bagId: 'bag-on-me' },
+    // An occasion item whose master item was archived later, and one removed from its occasion, and one of a deleted occasion.
+    line('item-toothbrush', 'i-archived-occasion', { occasionId: 'occ-wedding', occasionDescription: 'Travel' }),
+    line('item-sunglasses', 'i-removed-occasion', { occasionId: 'occ-wedding', occasionDescription: 'Aviators', deletedAt: NOW, removedByUser: true }),
+    line('item-swimsuit', 'i-deleted-occasion', { occasionId: 'occ-gone', occasionDescription: 'Red', deletedAt: NOW }),
+  ];
+
+  const result = duplicateTrip({
+    trip: source,
+    bags,
+    tripItems: occasionLines,
+    occasions: [wedding, dinner, goneOccasion],
+    tripTasks: [],
+    masterItems,
+    newStartDate: '2027-07-05', // a week later: occasions move by 7 days
+    newEndDate: '2027-07-19',
+    ctx: testContext(LATER),
+  });
+  const copiedOccasion = (name: string) => result.occasions.find((o) => o.name === name)!;
+  const copiedLine = (description: string) => result.tripItems.find((i) => i.occasionDescription === description)!;
+
+  it('copies live occasions with their dates moved by the same number of days as the start date, and leaves out deleted ones', () => {
+    expect(result.occasions.map((o) => [o.name, o.date, o.time])).toEqual([
+      ['Wedding', '2027-07-10', '15:00'],
+      ['Dinner', '2027-07-12', null],
+    ]);
+  });
+
+  it('copies each occasion item with its description, linked to the copied occasion, not the original', () => {
+    const wed = copiedLine('Navy linen, Hugo Boss');
+    expect(wed).toMatchObject({ name: 'T-shirt', occasionId: copiedOccasion('Wedding').id });
+    expect(wed.occasionId).not.toBe('occ-wedding');
+    expect(copiedLine('Cream polo').occasionId).toBe(copiedOccasion('Dinner').id);
+  });
+
+  it('copies one-off occasion items too', () => {
+    expect(copiedLine('Sage green')).toMatchObject({ name: 'Fascinator', masterItemId: null, occasionId: copiedOccasion('Wedding').id });
+  });
+
+  it('keeps the generic line separate from the occasion items, with its own quantity', () => {
+    const generic = result.tripItems.filter((i) => i.name === 'T-shirt' && i.occasionId === null);
+    expect(generic).toHaveLength(1);
+    expect(generic[0].quantity).toBe(2);
+    expect(result.tripItems.filter((i) => i.name === 'T-shirt')).toHaveLength(3);
+  });
+
+  it('clears ticks and to-buy on occasion items, keeps their bags, and marks the bagged ones touched (rule 8)', () => {
+    const wed = copiedLine('Navy linen, Hugo Boss');
+    const suitcase = result.bags.find((b) => b.name === 'Suitcase')!;
+    expect(wed).toMatchObject({ packed: false, toBuy: false, bagId: suitcase.id, touched: true });
+    expect(copiedLine('Sage green')).toMatchObject({ bagId: result.bags.find((b) => b.isOnMe)!.id, touched: true });
+    expect(copiedLine('Cream polo')).toMatchObject({ bagId: null, touched: false });
+  });
+
+  it('leaves out occasion items whose master item is archived, that were removed, or that belonged to a deleted occasion', () => {
+    expect(result.tripItems.map((i) => i.occasionDescription).sort()).toEqual(['', 'Cream polo', 'Navy linen, Hugo Boss', 'Sage green']);
+  });
+
+  it('leaves the source occasions and items exactly as they were', () => {
+    expect(wedding.date).toBe('2027-07-03');
+    expect(occasionLines[1]).toMatchObject({ packed: true, occasionId: 'occ-wedding' });
   });
 });

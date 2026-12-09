@@ -35,3 +35,8 @@ export function describeTripChange(c: TripChangeCounts): string {
     `Removed ${plural(c.removedItems, 'item', 'items')} and ${plural(c.removedTasks, 'task', 'tasks')}.`
   );
 }
+
+/** The label an occasion item carries in both Packing views and on its sheet, such as "Wedding · 3 Jul 2027". */
+export function formatOccasionLabel(occasion: { name: string; date: string }): string {
+  return `${occasion.name} · ${formatDate(occasion.date)}`;
+}

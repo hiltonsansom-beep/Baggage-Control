@@ -1,9 +1,10 @@
 // One trip: header with the packed count and Edit, Duplicate and Delete, then
-// four tabs. Packing and Bags are built in phase 4. Tasks is still a read-only
-// list (phase 6) and Occasions a placeholder (phase 5).
+// four tabs. Packing and Bags are built in phase 4 and Occasions in phase 5.
+// Tasks is still a read-only list (phase 6).
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { BagsTab } from '../components/BagsTab';
+import { OccasionsTab } from '../components/OccasionsTab';
 import { PackingTab } from '../components/PackingTab';
 import { Sheet } from '../components/Sheet';
 import { db } from '../db/db';
@@ -19,13 +20,14 @@ import type { TripsRoute, TripTab } from './tripsRoute';
 async function loadTripView(tripId: string) {
   const trip = await db.trips.get(tripId);
   if (!trip || trip.deletedAt !== null) return { trip: null };
-  const [bags, items, tasks, categories, masterItems, tags] = await Promise.all([
+  const [bags, items, tasks, categories, masterItems, tags, occasions] = await Promise.all([
     db.bags.where('tripId').equals(tripId).toArray(),
     db.tripItems.where('tripId').equals(tripId).toArray(),
     db.tripTasks.where('tripId').equals(tripId).toArray(),
     db.categories.toArray(),
     db.masterItems.toArray(),
     db.tags.toArray(),
+    db.occasions.where('tripId').equals(tripId).toArray(),
   ]);
   return {
     trip,
@@ -35,6 +37,7 @@ async function loadTripView(tripId: string) {
     categories,
     masterItems,
     tags,
+    occasions: occasions.filter(isLive),
   };
 }
 
@@ -55,7 +58,7 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
   }, [missing, go]);
 
   if (!data || !data.trip) return null;
-  const { trip, bags, items, tasks, categories, masterItems, tags } = data;
+  const { trip, bags, items, tasks, categories, masterItems, tags, occasions } = data;
   // The overall count always covers every line, whatever the Packing tab is hiding (rule 9).
   const count = packedCount(items);
   const percent = count.total === 0 ? 0 : Math.round((count.packed / count.total) * 100);
@@ -118,15 +121,13 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
       </div>
 
       {tab === 'packing' && (
-        <PackingTab trip={trip} bags={bags} items={items} categories={categories} masterItems={masterItems} tags={tags} go={go} />
+        <PackingTab trip={trip} bags={bags} items={items} categories={categories} masterItems={masterItems} tags={tags} occasions={occasions} go={go} />
       )}
 
       {tab === 'bags' && <BagsTab trip={trip} bags={bags} items={items} />}
 
       {tab === 'occasions' && (
-        <div className="card">
-          <p className="muted">Occasions arrive in a later phase. Weddings, dinners and anything with a dress code will live here.</p>
-        </div>
+        <OccasionsTab trip={trip} bags={bags} items={items} categories={categories} tags={tags} occasions={occasions} go={go} />
       )}
 
       {tab === 'tasks' &&

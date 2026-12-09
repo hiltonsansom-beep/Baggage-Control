@@ -8,6 +8,7 @@ export type TripsRoute =
   | { name: 'new' }
   | { name: 'trip'; id: string; tab: TripTab; message?: string }
   | { name: 'edit'; id: string }
-  | { name: 'add'; id: string };
+  | { name: 'add'; id: string }
+  | { name: 'occasion-item'; id: string; occasionId: string };
 
 export const TRIPS_HOME: TripsRoute = { name: 'list' };

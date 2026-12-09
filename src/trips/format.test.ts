@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeTripChange, formatDate, formatDateRange, nightsLabel, plural } from './format';
+import { describeTripChange, formatDate, formatDateRange, formatOccasionLabel, nightsLabel, plural } from './format';
 
 describe('trip text', () => {
   it('formats a date without being thrown by the time zone', () => {
@@ -10,6 +10,10 @@ describe('trip text', () => {
   it('formats a range, and a single day once', () => {
     expect(formatDateRange({ startDate: '2027-03-01', endDate: '2027-03-08' })).toBe('1 Mar 2027 to 8 Mar 2027');
     expect(formatDateRange({ startDate: '2027-03-01', endDate: '2027-03-01' })).toBe('1 Mar 2027');
+  });
+
+  it('labels an occasion with its name and date, and no time', () => {
+    expect(formatOccasionLabel({ name: 'Wedding', date: '2027-07-03' })).toBe('Wedding · 3 Jul 2027');
   });
 
   it('counts nights, singular and plural', () => {

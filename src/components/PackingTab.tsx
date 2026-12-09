@@ -4,13 +4,13 @@
 // buildPackingView in src/rules/packingView.ts; this file arranges it on screen.
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
-import type { Bag, Category, MasterItem, Tag, Trip, TripItem } from '../db/types';
-import { saveOneOffToMasterfile, setItemPacked } from '../trips/itemStore';
-import { plural } from '../trips/format';
-import { emptyDraft } from '../masterfile/edit';
+import type { Bag, Category, MasterItem, Occasion, Tag, Trip, TripItem } from '../db/types';
+import { setItemPacked } from '../trips/itemStore';
+import { formatOccasionLabel, plural } from '../trips/format';
 import { selectableTags } from '../masterfile/tagManagement';
 import { hasCabinWarning } from '../rules/cabin';
-import { isLive, liveContext } from '../rules/context';
+import { isLive } from '../rules/context';
+import { lineText } from '../rules/lineText';
 import {
   buildPackingView,
   isFilteringPacking,
@@ -22,10 +22,8 @@ import {
 } from '../rules/packingView';
 import { recallPackingUi, rememberPackingUi, type PackingUi } from '../screens/packingUi';
 import type { TripsRoute } from '../screens/tripsRoute';
-import { ItemEditor } from './ItemEditor';
-import { CABIN_WARNING_TEXT, TripItemSheet } from './TripItemSheet';
-
-type OpenSheet = { kind: 'item'; id: string } | { kind: 'save'; id: string } | null;
+import { ItemSheetFlow } from './ItemSheetFlow';
+import { CABIN_WARNING_TEXT } from './TripItemSheet';
 
 export function PackingTab({
   trip,
@@ -34,6 +32,7 @@ export function PackingTab({
   categories,
   masterItems,
   tags,
+  occasions,
   go,
 }: {
   trip: Trip;
@@ -44,12 +43,14 @@ export function PackingTab({
   categories: Category[];
   masterItems: MasterItem[];
   tags: Tag[];
+  /** The trip's live occasions. */
+  occasions: Occasion[];
   go: (route: TripsRoute) => void;
 }) {
   const [ui, setUi] = useState<PackingUi>(() => recallPackingUi(trip.id));
   useEffect(() => rememberPackingUi(trip.id, ui), [trip.id, ui]);
 
-  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; problem: boolean } | null>(null);
 
   // Lines ticked a moment ago stay visible when hide-ticked is on, so a mis-tap can be undone.
@@ -112,24 +113,26 @@ export function PackingTab({
     masterItems,
     bags,
     items,
+    occasions,
     filter,
     hideTicked: ui.hideTicked,
     lingering,
   });
 
-  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? 'No category';
-  const bagName = (id: string | null) => (id === null ? undefined : bags.find((b) => b.id === id)?.name);
+  const lookup = {
+    categoryName: (id: string) => categories.find((c) => c.id === id)?.name ?? 'No category',
+    bagName: (id: string) => bags.find((b) => b.id === id)?.name,
+    occasionLabel: (id: string) => {
+      const occasion = occasions.find((o) => o.id === id);
+      return occasion ? formatOccasionLabel(occasion) : undefined;
+    },
+  };
 
-  const subline = (item: TripItem) =>
-    [ui.mode === 'category' ? bagName(item.bagId) : categoryName(item.categoryId), item.toBuy ? 'To buy' : '', item.note]
-      .filter((part): part is string => Boolean(part))
-      .join(' · ');
-
-  const sheetItem = sheet ? items.find((i) => i.id === sheet.id) : undefined;
+  const openItem = openId ? items.find((i) => i.id === openId) : undefined;
 
   function renderLine(item: TripItem) {
     const warn = hasCabinWarning(trip.flying, item, bags);
-    const sub = subline(item);
+    const text = lineText(item, ui.mode, lookup);
     return (
       <li key={item.id}>
         <div className="line">
@@ -138,19 +141,21 @@ export function PackingTab({
             className="tick"
             role="checkbox"
             aria-checked={item.packed}
-            aria-label={`${item.name}, ${item.packed ? 'packed' : 'not packed'}`}
+            aria-label={`${item.name}${text.description ? ` (${text.description})` : ''}, ${item.packed ? 'packed' : 'not packed'}`}
             onClick={() => void toggleTick(item)}
           >
             <span className="check" data-on={item.packed} aria-hidden="true">
               {item.packed ? '✓' : ''}
             </span>
           </button>
-          <button type="button" className="row" onClick={() => setSheet({ kind: 'item', id: item.id })}>
+          <button type="button" className="row" onClick={() => setOpenId(item.id)}>
             <span className="row-main">
               <span className="row-name" data-packed={item.packed}>
                 {item.name}
               </span>
-              {sub && <span className="row-sub muted small">{sub}</span>}
+              {text.description && <span className="row-desc">{text.description}</span>}
+              {text.detail && <span className="row-sub muted small">{text.detail}</span>}
+              {text.occasion && <span className="row-occasion small">{text.occasion}</span>}
               {warn && <span className="row-warn">{CABIN_WARNING_TEXT}</span>}
             </span>
             {item.quantity > 1 && <span className="count">× {item.quantity}</span>}
@@ -298,41 +303,17 @@ export function PackingTab({
         groups.map(renderGroup)
       )}
 
-      {sheet?.kind === 'item' && sheetItem && (
-        <TripItemSheet
-          key={sheetItem.id}
-          item={sheetItem}
+      {openItem && (
+        <ItemSheetFlow
+          key={openItem.id}
+          item={openItem}
           trip={trip}
           bags={bags}
-          categoryName={categoryName(sheetItem.categoryId)}
-          onSaveToMasterfile={sheetItem.masterItemId === null ? () => setSheet({ kind: 'save', id: sheetItem.id }) : undefined}
-          onRemoved={(name) => {
-            setSheet(null);
-            setNotice({ text: `Removed “${name}”. Add to trip brings it back.`, problem: false });
-          }}
-          onClose={() => setSheet(null)}
-        />
-      )}
-
-      {sheet?.kind === 'save' && sheetItem && (
-        <ItemEditor
-          key={`save-${sheetItem.id}`}
-          item={null}
-          categories={liveCategories}
-          tags={pickableTags}
-          defaultCategoryId={sheetItem.categoryId}
-          initialDraft={{
-            ...emptyDraft(liveCategories.some((c) => c.id === sheetItem.categoryId) ? sheetItem.categoryId : (liveCategories[0]?.id ?? '')),
-            name: sheetItem.name,
-          }}
-          title="Save to masterfile"
-          submitLabel="Save to masterfile"
-          onSave={async (draft) => {
-            await saveOneOffToMasterfile(db, sheetItem.id, draft, liveContext());
-            setSheet(null);
-            setNotice({ text: `Saved “${draft.name.trim()}” to the masterfile.`, problem: false });
-          }}
-          onClose={() => setSheet({ kind: 'item', id: sheetItem.id })}
+          categories={categories}
+          tags={tags}
+          occasionLabel={openItem.occasionId === null ? undefined : (lookup.occasionLabel(openItem.occasionId) ?? undefined)}
+          onNotice={(text) => setNotice({ text, problem: false })}
+          onClose={() => setOpenId(null)}
         />
       )}
     </>
