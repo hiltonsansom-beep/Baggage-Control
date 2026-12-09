@@ -112,6 +112,23 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 
 One fixed light theme with a standard text size. Touch targets at least 44 by 44 points. Mobile layout only.
 
+- **Aesthetic.** Soft minimalism, quiet luxury, Mediterranean travel. Packing should feel like the beginning of the holiday, not another administrative task.
+- **Colour.** Mostly Soft Ivory (`#F7F5EF`, app background) and Pure White (`#FFFFFF`, cards, inputs, sheets). Olive is used sparingly and on purpose.
+
+  | Name | Value | Use |
+  |---|---|---|
+  | Signature Olive | `#626B46` | Primary buttons, active tab, brand identity |
+  | Soft Sage | `#A6AD92` | Progress fill, illustrations. Never text |
+  | Warm Sand | `#DFD2BE` | Secondary cards, category backgrounds |
+  | Soft Ivory | `#F7F5EF` | Main app background |
+  | Pure White | `#FFFFFF` | Cards, inputs, elevated surfaces |
+  | Deep Charcoal | `#30352D` | Primary text and headings |
+  | Muted Terracotta | `#AA7057` | Warning fills, borders and icons. Never small text; warning text uses `#8F5A43` |
+
+- **Typography.** Manrope throughout, self-hosted (Latin and Latin Extended) so it works offline.
+- **Voice.** Sophisticated, organised, reassuring, subtly witty. Like a stylish friend who travels often: an occasional dry line, never a joke in every message, and never at the cost of clarity in warnings or errors.
+- **Where it lives.** All colours, fonts, radii and spacing are in `src/theme.ts`. Nothing else hard-codes them.
+
 ## Phases
 
 Build one phase per session. Stop at the end of the phase, commit, and describe how to test it on an iPhone.

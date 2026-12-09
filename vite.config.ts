@@ -10,7 +10,7 @@ const BASE = '/Baggage-Control/';
 // Fills %THEME_COLOR% in index.html from the theme file.
 const themeColorPlugin = (): Plugin => ({
   name: 'theme-color-meta',
-  transformIndexHtml: (html) => html.replaceAll('%THEME_COLOR%', theme.color.accent),
+  transformIndexHtml: (html) => html.replaceAll('%THEME_COLOR%', theme.color.background),
 });
 
 export default defineConfig({
@@ -32,7 +32,7 @@ export default defineConfig({
         scope: BASE,
         display: 'standalone',
         background_color: theme.color.background,
-        theme_color: theme.color.accent,
+        theme_color: theme.color.background,
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -46,7 +46,7 @@ export default defineConfig({
       },
       workbox: {
         // Cache every built file so the whole app works offline after the first visit.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         navigateFallback: `${BASE}index.html`,
         cleanupOutdatedCaches: true,
       },

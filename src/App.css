@@ -1,0 +1,107 @@
+.preview-main {
+  padding: calc(env(safe-area-inset-top) + var(--space-l)) var(--space-m) 120px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.preview-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-s);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-m);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.card.sand {
+  background: var(--color-surface-alt);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.card.sand .muted {
+  color: var(--color-text);
+}
+
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-s);
+}
+
+.progress {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-alt);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-pill);
+}
+
+button.primary {
+  min-height: var(--touch-target);
+  margin-top: var(--space-s);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: var(--font-weight-strong);
+}
+
+.chip {
+  display: block;
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+}
+
+.chip.warn {
+  border-color: var(--color-warning);
+  color: var(--color-warning-text);
+}
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: var(--space-s) var(--space-s) calc(env(safe-area-inset-bottom) + var(--space-s));
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.tab {
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8em;
+  color: var(--color-text-muted);
+}
+
+.tab.active {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-strong);
+}
