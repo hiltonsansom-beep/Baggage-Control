@@ -32,7 +32,7 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 |---|---|
 | Trips | Upcoming trips sorted by start date, each with a packed-of-total count. Past trips below, newest first, with no count. A new trip button |
 | New trip | Name, destination, start date, end date, flying switch, crossing borders switch, activity tags. Saving creates the trip, the starter bags, the auto-filled items and the auto-filled tasks |
-| Trip header | Name, dates, nights, overall packed count, edit action, duplicate action |
+| Trip header | Name, dates, nights, overall packed count, edit action, duplicate action, delete action |
 | Packing tab | The checklist. Category view or bag view. Hide-ticked toggle. Search box. Filters for category, tag and to buy. Counts per group |
 | Bags tab | List of bags with name and kind. Add, rename, change kind, delete. On me is built in and cannot be deleted |
 | Occasions tab | Occasions in date order. Each shows name, date, optional time, note and its items. Add, edit, delete |
@@ -85,6 +85,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 11. **Unassigned.** In bag view, items with no bag sit in an Unassigned group at the top.
 12. **Save to masterfile.** A one-off trip item can be saved as a new master item. The user picks category, tags and flags. The trip item is then linked to it.
 13. **Archive.** Archived master items disappear from the masterfile, auto-fill and Add to trip, but stay on existing trips. They can be restored from the archived view.
+14. **Delete trip.** Deleting asks for confirmation that names the trip, then sets `deletedAt` on the trip and on all its bags, trip items, occasions and trip tasks, so nothing is erased. The trip disappears from every list.
 
 ## Bags and cabin warning
 
@@ -98,6 +99,16 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 - The hide-ticked toggle hides ticked lines in both views. A ticked line stays visible for a moment after ticking so a mis-tap can be undone.
 - Filters combine with search. The to-buy filter shows only lines with to buy set.
 - Category order follows the Category records. Items within a category follow master item order, with one-offs at the end in alphabetical order.
+
+## Trips behaviour
+
+- **Trips list.** Upcoming trips are sorted by start date, soonest first. Past trips are sorted by start date, newest first. Ties break on end date, then name. Past trips show no packed count. A trip is upcoming while its end date is today or later, using the date on the phone.
+- **New trip.** The name is required (up to 60 characters). The destination is optional. Dates default to today and a week later. If the start date is moved past the end date, the end date moves with it. The end date must be on or after the start date. Archived tags are not offered. Saving writes the trip, starter bags, auto-filled items and auto-filled tasks in one database transaction. New items start unassigned, with quantity 1.
+- **Edit trip.** Applies rule 4 and reports how many items and tasks were added and removed. Changing the dates does not move occasions. Bags are never changed, including when the flying switch changes.
+- **Duplicate.** Asks for a name (default: the old name with "(copy)"), a start date (default: today) and an end date. Changing the start date moves the end date with it so the trip keeps its length. The copy opens when saved.
+- **Delete.** Records that were already deleted, such as items the user removed earlier, keep their original `deletedAt`. A deleted trip cannot be restored from the app yet.
+- **Trip screen in phase 3.** The Packing, Bags and Tasks tabs are read-only lists. Packing groups items by category in category order, with master item order inside a category and one-offs last. Ticking, the category and bag views, and bag editing come in phase 4. Occasions come in phase 5.
+- **Staying put.** Switching to another tab and back returns to the same place in Trips.
 
 ## Masterfile and tag behaviour
 
@@ -185,4 +196,4 @@ Sharing, other travellers, weight tracking, photos, return-trip mode, usage summ
 
 ## Backlog
 
-Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating.
+Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating, bulk edit of flags (default on, pack last, keep in cabin) in select mode, adding, renaming and archiving categories on the phone.
