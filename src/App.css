@@ -248,7 +248,8 @@ button:disabled {
 .tab:focus-visible,
 .row:focus-visible,
 .chip-toggle:focus-visible,
-.choice:focus-visible {
+.choice:focus-visible,
+.tick:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -579,4 +580,105 @@ div.row {
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
   font-weight: var(--font-weight-strong);
+}
+
+/* ---- Phase 4: packing, item sheet, bags ---- */
+
+/* Two-way view toggle: the segmented bar, with buttons that are pressed rather than selected */
+.segmented.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.segment[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-weight: var(--font-weight-strong);
+}
+
+.group-counts {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+}
+
+/* A packing line: a tick button on the left, the rest of the row opens the item sheet */
+.line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.tick {
+  flex: none;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.row-name[data-packed='true'] {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.row-warn {
+  color: var(--color-warning-text);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+}
+
+.list li.list-divider {
+  min-height: 0;
+  padding: var(--space-m) 0 var(--space-xs);
+  border-bottom: 0;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  color: var(--color-text-muted);
+}
+
+.list li.list-note {
+  padding: var(--space-s) 0;
+}
+
+/* Item sheet */
+.stepper {
+  display: grid;
+  grid-template-columns: var(--touch-target) 1fr var(--touch-target);
+  gap: var(--space-s);
+}
+
+.stepper .input {
+  text-align: center;
+}
+
+.stepper .button {
+  padding: 0;
+}
+
+textarea.input {
+  min-height: calc(var(--touch-target) * 2);
+  padding: var(--space-s) var(--space-m);
+  resize: vertical;
+}
+
+/* Packing controls: hide-ticked and To buy share a row, and an active search or filter button is tinted */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+
+.toggle-row .switch-row {
+  flex: 1;
+  justify-content: space-between;
+}
+
+.button[data-active='true'] {
+  background: var(--color-surface-alt);
 }

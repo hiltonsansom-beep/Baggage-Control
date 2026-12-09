@@ -9,6 +9,7 @@ import { todayLocal } from '../rules/dates';
 import { packedCount } from '../rules/progress';
 import { splitTrips } from '../rules/tripList';
 import { formatDateRange, nightsLabel } from '../trips/format';
+import { AddToTripScreen } from './AddToTripScreen';
 import { EditTripScreen, NewTripScreen } from './TripFormScreen';
 import { TripScreen } from './TripScreen';
 import type { TripsRoute } from './tripsRoute';
@@ -27,6 +28,7 @@ async function loadList() {
 export function TripsScreen({ route, go }: { route: TripsRoute; go: (route: TripsRoute) => void }) {
   if (route.name === 'new') return <NewTripScreen go={go} />;
   if (route.name === 'edit') return <EditTripScreen tripId={route.id} go={go} />;
+  if (route.name === 'add') return <AddToTripScreen tripId={route.id} go={go} />;
   // Keyed by trip, so opening another trip (after Duplicate) starts with no sheet open.
   if (route.name === 'trip') return <TripScreen key={route.id} tripId={route.id} tab={route.tab} message={route.message} go={go} />;
   return <TripList go={go} />;

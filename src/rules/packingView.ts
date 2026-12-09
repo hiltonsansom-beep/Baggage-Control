@@ -1,0 +1,119 @@
+// The Packing tab (SPEC.md, "Packing tab behaviour" and rules 9, 10 and 11):
+// turns a trip's lines into the groups shown on screen, in category view or
+// bag view. Pure, so the grouping, counts and filtering can be tested.
+//
+// Details where SPEC.md is silent are recorded in SPEC.md, "Packing and Bags
+// in phase 4": counts are always full totals (they ignore hide-ticked, search
+// and filters), a group is shown while any of its lines matches the search and
+// filters, and the tag filter uses the master item's current tags.
+import type { Bag, Category, MasterItem, TripItem } from '../db/types';
+import { matchesSearch } from '../masterfile/search';
+import { bagWarningCount } from './cabin';
+import { isLive } from './context';
+import { groupTripItems } from './tripItemGroups';
+
+export type PackingMode = 'category' | 'bag';
+
+export interface PackingFilter {
+  query: string;
+  /** null means all categories. */
+  categoryId: string | null;
+  /** null means all tags. */
+  tagId: string | null;
+  /** True shows only lines with to buy set. */
+  toBuy: boolean;
+}
+
+export const NO_PACKING_FILTER: PackingFilter = { query: '', categoryId: null, tagId: null, toBuy: false };
+
+export function isFilteringPacking(filter: PackingFilter): boolean {
+  return filter.query.trim() !== '' || filter.categoryId !== null || filter.tagId !== null || filter.toBuy;
+}
+
+/** How long a ticked line stays visible, with hide-ticked on, so a mis-tap can be undone. */
+export const TICK_UNDO_MS = 4000;
+
+export interface PackingGroup {
+  /** Stable key for React. */
+  key: string;
+  title: string;
+  /** Ticked lines in the whole group. Never changed by hide-ticked, search or filters. */
+  packed: number;
+  /** All lines in the whole group. Never changed by hide-ticked, search or filters. */
+  total: number;
+  /** Bag view, hold bag on a flying trip: keep-in-cabin lines it holds. Otherwise 0. */
+  warnings: number;
+  /** Lines to show. */
+  lines: TripItem[];
+  /** Bag view only: pack-last lines, shown below a Pack last divider. Always empty in category view. */
+  lastLines: TripItem[];
+}
+
+export interface PackingViewInput {
+  mode: PackingMode;
+  flying: boolean;
+  categories: readonly Category[];
+  /** Used for item order and for the tag filter. */
+  masterItems: readonly MasterItem[];
+  bags: readonly Bag[];
+  items: readonly TripItem[];
+  filter: PackingFilter;
+  hideTicked: boolean;
+  /** Lines ticked a moment ago. With hide-ticked on they stay visible until the moment passes. */
+  lingering: ReadonlySet<string>;
+}
+
+const notNull = <T>(value: T | null): value is T => value !== null;
+
+export function buildPackingView(input: PackingViewInput): PackingGroup[] {
+  const { mode, flying, categories, masterItems, bags, items, filter, hideTicked, lingering } = input;
+  const live = items.filter(isLive);
+  const masterTags = new Map(masterItems.map((m) => [m.id, m.tagIds]));
+
+  const matches = (item: TripItem): boolean =>
+    matchesSearch(item.name, filter.query) &&
+    (filter.categoryId === null || item.categoryId === filter.categoryId) &&
+    (filter.tagId === null ||
+      (item.masterItemId !== null && (masterTags.get(item.masterItemId) ?? []).includes(filter.tagId))) &&
+    (!filter.toBuy || item.toBuy);
+
+  const shown = (item: TripItem): boolean => !(hideTicked && item.packed && !lingering.has(item.id));
+
+  /** `all` is every line in the group, in display order. Null when no line matches the search and filters. */
+  const makeGroup = (key: string, title: string, all: TripItem[], warnings: number, splitPackLast: boolean) => {
+    if (!all.some(matches)) return null;
+    const visible = all.filter(matches).filter(shown);
+    const group: PackingGroup = {
+      key,
+      title,
+      packed: all.filter((i) => i.packed).length,
+      total: all.length,
+      warnings,
+      lines: splitPackLast ? visible.filter((i) => !i.packLast) : visible,
+      lastLines: splitPackLast ? visible.filter((i) => i.packLast) : [],
+    };
+    return group;
+  };
+
+  if (mode === 'category') {
+    // Rule 10: pack-last lines leave their category and form one group at the end.
+    const regular = groupTripItems(categories, live.filter((i) => !i.packLast), masterItems);
+    const last = groupTripItems(categories, live.filter((i) => i.packLast), masterItems).flatMap((g) => g.items);
+    return [
+      ...regular.map((g) => makeGroup(`category:${g.category.id}`, g.category.name, g.items, 0, false)),
+      makeGroup('pack-last', 'Pack last', last, 0, false),
+    ].filter(notNull);
+  }
+
+  // One list in category order, then master item order, that both views draw from.
+  const ordered = groupTripItems(categories, live, masterItems).flatMap((g) => g.items);
+  const liveBags = bags.filter(isLive).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  const knownBagIds = new Set(liveBags.map((b) => b.id));
+  return [
+    // Rule 11: Unassigned sits at the top. A line whose bag is gone counts as unassigned.
+    makeGroup('unassigned', 'Unassigned', ordered.filter((i) => i.bagId === null || !knownBagIds.has(i.bagId)), 0, true),
+    ...liveBags.map((bag) =>
+      makeGroup(`bag:${bag.id}`, bag.name, ordered.filter((i) => i.bagId === bag.id), bagWarningCount(flying, bag, live), true),
+    ),
+  ].filter(notNull);
+}

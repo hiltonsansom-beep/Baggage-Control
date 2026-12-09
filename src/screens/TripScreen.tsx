@@ -1,15 +1,16 @@
 // One trip: header with the packed count and Edit, Duplicate and Delete, then
-// four tabs. In phase 3 the tabs are read-only so trips can be compared;
-// ticking, bag editing and occasions arrive in phases 4 and 5.
+// four tabs. Packing and Bags are built in phase 4. Tasks is still a read-only
+// list (phase 6) and Occasions a placeholder (phase 5).
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { BagsTab } from '../components/BagsTab';
+import { PackingTab } from '../components/PackingTab';
 import { Sheet } from '../components/Sheet';
 import { db } from '../db/db';
-import type { Bag, BagKind, Trip } from '../db/types';
+import type { Trip } from '../db/types';
 import { isLive, liveContext } from '../rules/context';
 import { addDays, nights, todayLocal } from '../rules/dates';
 import { packedCount } from '../rules/progress';
-import { groupTripItems } from '../rules/tripItemGroups';
 import { endKeepingLength, validateDates } from '../trips/draft';
 import { formatDateRange, nightsLabel } from '../trips/format';
 import { deleteTripInDb, duplicateTripInDb } from '../trips/store';
@@ -18,12 +19,13 @@ import type { TripsRoute, TripTab } from './tripsRoute';
 async function loadTripView(tripId: string) {
   const trip = await db.trips.get(tripId);
   if (!trip || trip.deletedAt !== null) return { trip: null };
-  const [bags, items, tasks, categories, masterItems] = await Promise.all([
+  const [bags, items, tasks, categories, masterItems, tags] = await Promise.all([
     db.bags.where('tripId').equals(tripId).toArray(),
     db.tripItems.where('tripId').equals(tripId).toArray(),
     db.tripTasks.where('tripId').equals(tripId).toArray(),
     db.categories.toArray(),
     db.masterItems.toArray(),
+    db.tags.toArray(),
   ]);
   return {
     trip,
@@ -32,6 +34,7 @@ async function loadTripView(tripId: string) {
     tasks: tasks.filter(isLive).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
     categories,
     masterItems,
+    tags,
   };
 }
 
@@ -41,8 +44,6 @@ const TABS: { id: TripTab; label: string }[] = [
   { id: 'occasions', label: 'Occasions' },
   { id: 'tasks', label: 'Tasks' },
 ];
-
-const KIND_LABEL: Record<BagKind, string> = { cabin: 'Cabin', hold: 'Hold', other: 'Other' };
 
 export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: TripTab; message?: string; go: (route: TripsRoute) => void }) {
   const data = useLiveQuery(() => loadTripView(tripId), [tripId]);
@@ -54,10 +55,10 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
   }, [missing, go]);
 
   if (!data || !data.trip) return null;
-  const { trip, bags, items, tasks, categories, masterItems } = data;
+  const { trip, bags, items, tasks, categories, masterItems, tags } = data;
+  // The overall count always covers every line, whatever the Packing tab is hiding (rule 9).
   const count = packedCount(items);
   const percent = count.total === 0 ? 0 : Math.round((count.packed / count.total) * 100);
-  const groups = groupTripItems(categories, items, masterItems);
 
   return (
     <>
@@ -116,34 +117,11 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
         ))}
       </div>
 
-      {tab === 'packing' &&
-        (groups.length === 0 ? (
-          <div className="card">
-            <p className="muted">Nothing on this trip yet. Nothing to forget, either.</p>
-          </div>
-        ) : (
-          groups.map(({ category, items: lines }) => (
-            <section key={category.id || 'none'} className="group">
-              <h2 className="group-title">
-                {category.name} <span className="count">{lines.length}</span>
-              </h2>
-              <ul className="card list">
-                {lines.map((line) => (
-                  <li key={line.id}>
-                    <div className="row">
-                      <span className="row-main">
-                        <span className="row-name">{line.name}</span>
-                      </span>
-                      <span className="count">× {line.quantity}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))
-        ))}
+      {tab === 'packing' && (
+        <PackingTab trip={trip} bags={bags} items={items} categories={categories} masterItems={masterItems} tags={tags} go={go} />
+      )}
 
-      {tab === 'bags' && <BagList bags={bags} />}
+      {tab === 'bags' && <BagsTab trip={trip} bags={bags} items={items} />}
 
       {tab === 'occasions' && (
         <div className="card">
@@ -184,27 +162,6 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
           onDone={() => go({ name: 'list' })}
         />
       )}
-    </>
-  );
-}
-
-function BagList({ bags }: { bags: Bag[] }) {
-  return (
-    <>
-      <ul className="card list">
-        {bags.map((bag) => (
-          <li key={bag.id}>
-            <div className="row">
-              <span className="row-main">
-                <span className="row-name">{bag.name}</span>
-                <span className="row-sub muted small">{bag.isOnMe ? 'Built in' : ''}</span>
-              </span>
-              <span className="count">{KIND_LABEL[bag.kind]}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="muted small">Adding, renaming and changing bags comes in a later phase.</p>
     </>
   );
 }

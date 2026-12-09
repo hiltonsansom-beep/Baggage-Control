@@ -1,0 +1,22 @@
+// The trip item sheet (SPEC.md, Screens): quantity, bag, to buy and note.
+// Rule 6: quantity defaults to 1.
+
+export const MAX_QUANTITY = 999;
+
+export const QUANTITY_MESSAGE = `Quantity must be a whole number from 1 to ${MAX_QUANTITY}.`;
+
+/** A whole number from 1 to MAX_QUANTITY typed as text, or null when it is anything else. */
+export function parseQuantity(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value >= 1 && value <= MAX_QUANTITY ? value : null;
+}
+
+export interface ItemDetails {
+  quantity: number;
+  /** null means unassigned. */
+  bagId: string | null;
+  toBuy: boolean;
+  note: string;
+}
