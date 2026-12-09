@@ -26,6 +26,7 @@ const task = (overrides: Partial<TripTask> = {}): TripTask => ({
   order: 4,
   touched: false,
   removedByUser: false,
+  addedByHand: false,
   ...overrides,
 });
 
@@ -286,6 +287,37 @@ describe('rule 18: tasks added by hand start touched', () => {
 
   it('a task added when a switch is turned on starts untouched', () => {
     expect(change(createdTrip({}), { flying: true }).addedTasks.every((t) => !t.touched)).toBe(true);
+  });
+});
+
+describe('addedByHand: set by Add task and nothing else', () => {
+  it('a task added from the library has addedByHand set', () => {
+    const { added } = addTemplatesToTrip({ tripId: 'trip-1', templateIds: ['task-wax-skis'], templates: taskTemplates, tripTasks: [], ctx: testContext(LATER) });
+    expect(added[0]).toMatchObject({ templateId: 'task-wax-skis', addedByHand: true, touched: true });
+  });
+
+  it('a one-off task has addedByHand set', () => {
+    expect(oneOffTask('trip-1', 'Print the tickets', [], testContext(LATER))).toMatchObject({ templateId: null, addedByHand: true });
+  });
+
+  it('a task added back through Add task has addedByHand set, even one auto-fill first added', () => {
+    const autoRemoved = task({ id: 'gone', deletedAt: NOW, removedByUser: false, addedByHand: false });
+    const { revived } = addTemplatesToTrip({ tripId: 'trip-1', templateIds: ['task-wax-skis'], templates: taskTemplates, tripTasks: [autoRemoved], ctx: testContext(LATER) });
+    expect(revived[0]).toMatchObject({ id: 'gone', deletedAt: null, addedByHand: true, touched: true });
+  });
+
+  it('tasks added by auto-fill on a new trip, or by rule 4 when a switch is turned on, do not have it', () => {
+    expect(createdTrip({ flying: true }).tripTasks.every((t) => t.addedByHand === false)).toBe(true);
+    const added = change(createdTrip({}), { flying: true, activeTagIds: ['tag-ski'] }).addedTasks;
+    expect(added).toHaveLength(2);
+    expect(added.every((t) => t.addedByHand === false)).toBe(true);
+  });
+
+  it('ticking or renaming a task never changes it', () => {
+    const auto = tripTaskFromTemplate(taskTemplates[1], 'trip-1', testContext());
+    expect(updateTripTask(auto, { done: true, name: 'Check in on the app' }, LATER)).toMatchObject({ touched: true, addedByHand: false });
+    const byHand = oneOffTask('trip-1', 'Print the tickets', [], testContext());
+    expect(updateTripTask(byHand, { done: true }, LATER)).toMatchObject({ addedByHand: true });
   });
 });
 

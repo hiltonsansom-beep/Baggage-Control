@@ -72,8 +72,9 @@ export interface AddTemplatesInput {
  * the same task: deletedAt, removedByUser and done are cleared (as rule 5 does
  * for items), and its name and order are kept. Anything else gets a new task
  * from the template, with its name and order. Either way the task is touched
- * from the moment it is added (rule 18). Templates that cannot be added, such as
- * archived ones or ones already on the trip, are skipped.
+ * from the moment it is added (rule 18) and has addedByHand set (SPEC.md,
+ * Records). Templates that cannot be added, such as archived ones or ones
+ * already on the trip, are skipped.
  */
 export function addTemplatesToTrip(input: AddTemplatesInput): { added: TripTask[]; revived: TripTask[] } {
   const { tripId, templateIds, templates, ctx } = input;
@@ -89,9 +90,17 @@ export function addTemplatesToTrip(input: AddTemplatesInput): { added: TripTask[
       .filter((t) => isFromTemplate(t) && !isLive(t) && t.templateId === id)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))[0];
     if (earlier) {
-      revived.push({ ...earlier, deletedAt: null, removedByUser: false, done: false, touched: true, updatedAt: ctx.now });
+      revived.push({
+        ...earlier,
+        deletedAt: null,
+        removedByUser: false,
+        done: false,
+        touched: true,
+        addedByHand: true,
+        updatedAt: ctx.now,
+      });
     } else {
-      added.push({ ...tripTaskFromTemplate(template, tripId, ctx), touched: true });
+      added.push({ ...tripTaskFromTemplate(template, tripId, ctx), touched: true, addedByHand: true });
     }
   }
   return { added, revived };
@@ -104,8 +113,9 @@ export function nextTaskOrder(tripId: string, tripTasks: readonly TripTask[]): n
 }
 
 /**
- * A one-off task: a name, no template, at the end of the list, and touched
- * from the moment it is added (rule 18). Rule 4 never adds or removes it.
+ * A one-off task: a name, no template, at the end of the list, touched from
+ * the moment it is added (rule 18) and with addedByHand set, as it is only
+ * ever added through Add task. Rule 4 never adds or removes it.
  */
 export function oneOffTask(tripId: string, name: string, tripTasks: readonly TripTask[], ctx: RuleContext): TripTask {
   return {
@@ -120,6 +130,7 @@ export function oneOffTask(tripId: string, name: string, tripTasks: readonly Tri
     order: nextTaskOrder(tripId, tripTasks),
     touched: true,
     removedByUser: false,
+    addedByHand: true,
   };
 }
 

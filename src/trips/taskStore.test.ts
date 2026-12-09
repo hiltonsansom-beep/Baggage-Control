@@ -471,7 +471,7 @@ describe('Trip tasks and the packing progress (rule 9)', () => {
 });
 
 describe('Duplicate, with tasks', () => {
-  it('copies the live tasks, one-offs included, undone and untouched, and leaves removed ones behind', async () => {
+  it('copies the live tasks, one-offs included, undone, and leaves removed ones behind', async () => {
     const db = await freshDb();
     const trip = await tripWith({ flying: true });
     await addTasksToTrip(db, trip.id, { templateIds: ['task-wax-skis'], oneOffs: ['Print the tickets'] }, fresh());
@@ -481,10 +481,49 @@ describe('Duplicate, with tasks', () => {
     const copy = await duplicateTripInDb(db, trip.id, { name: 'Copy', startDate: '2027-06-01', endDate: '2027-06-08' }, fresh());
     const tasks = await tasksOf(copy.id);
     expect(names(tasks)).toEqual(['Check in online', 'Print the tickets', 'Wax the skis']);
-    expect(tasks.every((t) => !t.done && !t.touched && !t.removedByUser && t.deletedAt === null && t.tripId === copy.id)).toBe(true);
+    expect(tasks.every((t) => !t.done && !t.removedByUser && t.deletedAt === null && t.tripId === copy.id)).toBe(true);
     expect(tasks.find((t) => t.name === 'Print the tickets')!.templateId).toBeNull();
+    // Rule 8: the two added by hand stay touched; the auto-filled one, ticked in the source, is reset.
+    expect(tasks.map((t) => [t.name, t.addedByHand, t.touched]).sort()).toEqual([
+      ['Check in online', false, false],
+      ['Print the tickets', true, true],
+      ['Wax the skis', true, true],
+    ]);
     // The original is untouched.
     expect(names(await liveTasksOf(trip.id))).toEqual(['Check in online', 'Print the tickets', 'Wax the skis']);
+  });
+
+  it('rule 8: on the copy, a Flying task added by hand survives Flying being turned off, and an auto-filled one does not', async () => {
+    const db = await freshDb();
+    // A flying trip starts with the Flying task Check in online, from auto-fill.
+    const trip = await tripWith({ flying: true });
+    // A Flying task made after the trip, so it is not on it, then added by hand.
+    const powerBank = await addTaskTemplate(db, { name: 'Pack the power bank', tagIds: ['tag-flying'] }, fresh());
+    await addTasksToTrip(db, trip.id, { templateIds: [powerBank.id] }, fresh());
+
+    const copy = await duplicateTripInDb(db, trip.id, { name: 'Copy', startDate: '2027-06-01', endDate: '2027-06-08' }, fresh());
+    expect((await tasksOf(copy.id)).map((t) => [t.name, t.addedByHand, t.touched]).sort()).toEqual([
+      ['Check in online', false, false],
+      ['Pack the power bank', true, true],
+      ['Water the plants', false, false],
+    ]);
+
+    const { counts } = await editWith(copy, { flying: false });
+    expect(counts.removedTasks).toBe(1);
+    expect(names(await liveTasksOf(copy.id))).toEqual(['Pack the power bank', 'Water the plants']);
+  });
+
+  it('rule 8: a Flying task removed and added back by hand is protected on the copy too', async () => {
+    const db = await freshDb();
+    const trip = await tripWith({ flying: true });
+    const checkIn = await taskNamed(trip.id, 'Check in online');
+    await removeTaskFromTrip(db, checkIn.id, LATER);
+    await addTasksToTrip(db, trip.id, { templateIds: ['task-check-in'] }, fresh());
+    expect(await db.tripTasks.get(checkIn.id)).toMatchObject({ deletedAt: null, addedByHand: true });
+
+    const copy = await duplicateTripInDb(db, trip.id, { name: 'Copy', startDate: '2027-06-01', endDate: '2027-06-08' }, fresh());
+    expect((await editWith(copy, { flying: false })).counts.removedTasks).toBe(0);
+    expect(names(await liveTasksOf(copy.id))).toEqual(['Check in online', 'Water the plants']);
   });
 
   it('a duplicated trip can have its tasks ticked and removed on its own', async () => {

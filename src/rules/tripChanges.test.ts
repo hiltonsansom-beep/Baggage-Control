@@ -75,6 +75,7 @@ describe('rule 4: turning a tag or switch on', () => {
       done: false,
       order: 4,
       touched: false,
+      addedByHand: false,
       ...removed,
     });
     const result = change(start, { activeTagIds: ['tag-ski'] });

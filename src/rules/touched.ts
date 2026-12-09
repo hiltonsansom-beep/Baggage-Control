@@ -2,7 +2,8 @@
 import type { SyncFields, TripItem, TripTask } from '../db/types';
 
 export type TripItemPatch = Partial<Omit<TripItem, keyof SyncFields | 'tripId' | 'touched'>>;
-export type TripTaskPatch = Partial<Omit<TripTask, keyof SyncFields | 'tripId' | 'touched'>>;
+// addedByHand is set only when a task is added, never by a later edit.
+export type TripTaskPatch = Partial<Omit<TripTask, keyof SyncFields | 'tripId' | 'touched' | 'addedByHand'>>;
 
 const ITEM_TOUCHING_FIELDS = ['quantity', 'bagId', 'note', 'toBuy'] as const;
 

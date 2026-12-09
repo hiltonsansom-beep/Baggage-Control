@@ -28,8 +28,9 @@ export interface DuplicateResult {
 /**
  * Creates a new trip copying settings, bags, items, quantities, allocations,
  * notes, occasions and tasks. Clears every tick and to-buy flag and resets
- * touched, except that a copied line that has a bag is marked touched, so a
- * later tag switch-off cannot remove it. Occasion dates move by the same
+ * touched, except that a copied line that has a bag is marked touched, and a
+ * copied task keeps addedByHand and is marked touched when it is set, so a
+ * later tag switch-off cannot remove either. Occasion dates move by the same
  * number of days as the start date. Items whose master item is now archived
  * are left out.
  *
@@ -97,15 +98,21 @@ export function duplicateTrip(input: DuplicateInput): DuplicateResult {
 
   const tripTasks = input.tripTasks
     .filter((t) => t.tripId === trip.id && isLive(t))
-    .map((t) => ({
-      ...t,
-      ...stamp,
-      id: ctx.newId(),
-      tripId: newTrip.id,
-      done: false,
-      touched: false,
-      removedByUser: false,
-    }));
+    .map((t) => {
+      // Rule 8: a task added by hand stays touched in the copy; every other task is reset.
+      // A task stored without addedByHand counts as false (SPEC.md, Records).
+      const addedByHand = t.addedByHand === true;
+      return {
+        ...t,
+        ...stamp,
+        id: ctx.newId(),
+        tripId: newTrip.id,
+        done: false,
+        touched: addedByHand,
+        addedByHand,
+        removedByUser: false,
+      };
+    });
 
   return { trip: newTrip, bags, tripItems, occasions, tripTasks };
 }

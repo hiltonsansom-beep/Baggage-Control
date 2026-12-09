@@ -107,6 +107,12 @@ export interface TripTask extends SyncFields {
   order: number;
   touched: boolean;
   removedByUser: boolean;
+  /**
+   * True for a task added through Add task, from the library or as a one-off,
+   * and false otherwise (SPEC.md, Records). Duplicate keeps it, and a copied
+   * task with it set stays touched (rule 8).
+   */
+  addedByHand: boolean;
 }
 
 /** Every record list, keyed as in the backup file layout. */

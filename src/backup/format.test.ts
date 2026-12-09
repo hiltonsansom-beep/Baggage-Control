@@ -83,6 +83,31 @@ describe('import: reading a backup in the seed.json layout', () => {
     expect(result.records.occasions[0].time).toBeNull();
     expect(result.counts.tripItems).toBe(1);
   });
+
+  it('reads a trip task without addedByHand, as in a file made before phase 7, as false', () => {
+    const data = seedFixture();
+    const stamp = { createdAt: NOW, updatedAt: NOW, deletedAt: null };
+    data.trips = [{ ...stamp, id: 'trip-a', name: 'A', destination: 'B', startDate: '2027-05-01', endDate: '2027-05-03', flying: true, crossingBorders: false, activeTagIds: [] }];
+    data.tripTasks = [
+      { ...stamp, id: 'tt-old', tripId: 'trip-a', templateId: 'task-check-in', name: 'Check in online', done: false, order: 2, touched: true, removedByUser: false },
+      { ...stamp, id: 'tt-new', tripId: 'trip-a', templateId: null, name: 'Book the taxi', done: false, order: 9, touched: true, removedByUser: false, addedByHand: true },
+    ];
+    expect(data.version).toBe(1);
+    const result = parse(data);
+    if (!result.ok) throw new Error(result.errors.join());
+    expect(result.records.tripTasks.map((t) => [t.id, t.addedByHand])).toEqual([
+      ['tt-old', false],
+      ['tt-new', true],
+    ]);
+  });
+
+  it('still rejects an addedByHand that is not true or false', () => {
+    const data = seedFixture();
+    const stamp = { createdAt: NOW, updatedAt: NOW, deletedAt: null };
+    data.trips = [{ ...stamp, id: 'trip-a', name: 'A', destination: 'B', startDate: '2027-05-01', endDate: '2027-05-03', flying: true, crossingBorders: false, activeTagIds: [] }];
+    data.tripTasks = [{ ...stamp, id: 'tt-a', tripId: 'trip-a', templateId: null, name: 'X', done: false, order: 1, touched: true, removedByUser: false, addedByHand: 'yes' }];
+    expect(errorsOf(data)).toContain('tripTasks "tt-a": "addedByHand" should be true or false');
+  });
 });
 
 describe('import: rejecting a file that is not a valid backup', () => {

@@ -41,7 +41,7 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 | Add to trip | Masterfile items not on the trip, grouped by category, with search and multi-select. Includes default-off items and items removed earlier. Also a one-off item with name and category |
 | Masterfile | All active items grouped by category, with search and filters for category and tag. Add and edit items. Archive items. Select mode for bulk edit. Archived view with restore |
 | Task library | Task templates with their tags. Add, edit, archive. Archived view with restore |
-| Settings | Manage activity tags. Export. Import. Storage persistence status |
+| Settings | Manage activity tags. Export. Import. Storage persistence status. Version label |
 
 ## Records
 
@@ -62,7 +62,9 @@ Every record has `id`, `createdAt`, `updatedAt` and `deletedAt` (empty unless de
 | Bag | tripId, name, kind (`cabin`, `hold` or `other`), isOnMe, order |
 | TripItem | tripId, masterItemId (empty for one-offs), name, categoryId, quantity, bagId, packed, toBuy, note, packLast, keepInCabin, occasionId, occasionDescription, touched, removedByUser |
 | Occasion | tripId, name, date, time, note |
-| TripTask | tripId, templateId (empty for one-offs), name, done, order, touched, removedByUser |
+| TripTask | tripId, templateId (empty for one-offs), name, done, order, touched, removedByUser, addedByHand |
+
+- `addedByHand` on a TripTask is true for any task added through Add task, whether from the library or as a one-off, including a task added back after it was removed, and false otherwise, as for tasks added by auto-fill or by rule 4. Existing tasks without it are treated as false.
 
 Nights and whether a trip is upcoming are worked out from the dates and never stored. A trip is upcoming while its end date is today or later. Nights equal the number of days between start and end date.
 
@@ -79,7 +81,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 5. **Removing from a trip.** Sets `deletedAt` and `removedByUser`. The item can be added back through Add to trip, which clears both and also clears its packed tick, so a returning item always needs packing again. Its quantity and note are kept.
 6. **Quantity.** Defaults to 1. Ticking is one tick per line whatever the quantity.
 7. **Occasion items.** Created from the occasion screen. The user picks a master item as the type, or enters a one-off name and category, then adds a free-text description such as colour and brand. Each one is its own trip item with `occasionId` set and is never counted within a generic quantity. It shows in its normal category with a label of occasion name and date in both views.
-8. **Duplicate.** Creates a new trip copying settings, bags, items, quantities, allocations, notes, occasions and tasks. Clears every tick and every to-buy flag, and resets touched, except that every copied line that has a bag is marked touched, so a later tag switch-off cannot remove an item that was placed in a bag. The user sets new dates, and occasion dates move by the same number of days as the start date. Items whose master item is now archived are left out. Changing a trip's dates later does not move occasions.
+8. **Duplicate.** Creates a new trip copying settings, bags, items, quantities, allocations, notes, occasions and tasks. Clears every tick and every to-buy flag, and resets touched, with two exceptions. Every copied line that has a bag is marked touched, so a later tag switch-off cannot remove an item that was placed in a bag. Every copied task keeps `addedByHand` and is marked touched when `addedByHand` is true, so a later tag switch-off cannot remove a task that was added by hand; other copied tasks have touched reset. The user sets new dates, and occasion dates move by the same number of days as the start date. Items whose master item is now archived are left out. Changing a trip's dates later does not move occasions.
 9. **Progress.** Packed count equals ticked lines over all lines on the trip. Tasks are not counted. Counts always show full totals, also when ticked items are hidden.
 10. **Pack last.** In category view, pack-last items sit in their own group at the end of the list. In bag view, they sit at the bottom of their bag under a Pack last divider.
 11. **Unassigned.** In bag view, items with no bag sit in an Unassigned group at the top.
@@ -89,7 +91,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 15. **Flying switch and bags.** When Edit trip turns flying on, offer to add a Cabin bag of kind `cabin` and a Suitcase of kind `hold`, adding only the kinds the trip does not already have. When Edit trip turns flying off, offer to remove the trip's `cabin` and `hold` bags that have no items in them. Bags with items are never removed. The user can decline either offer. The offer is made after the trip is saved, so it reflects any items that saving added or removed.
 16. **Delete occasion.** Deleting asks for confirmation that names the occasion, then sets `deletedAt` on the occasion and on all its occasion items, so nothing is erased. The occasion and its items disappear from every list. Occasion items that were already removed keep their original `deletedAt`.
 17. **Occasion date warning.** When an occasion's date falls before the trip's start date or after its end date, a warning shows on the occasion card and in the occasion form. The warning never blocks saving. It is worked out from the occasion's date and the trip's current dates and is never stored, so it updates when the trip's dates change, including after Duplicate.
-18. **Tasks added by hand.** A task added to a trip by hand, whether from the library or as a one-off, counts as touched from the moment it is added, so turning a tag or switch off never removes it. This includes a task added back after the user removed it. Tasks added by auto-fill, including those added when a tag or switch is turned on, start untouched.
+18. **Tasks added by hand.** A task added to a trip by hand, whether from the library or as a one-off, counts as touched from the moment it is added, so turning a tag or switch off never removes it. This includes a task added back after the user removed it. Tasks added by auto-fill, including those added when a tag or switch is turned on, start untouched. A task added by hand also has `addedByHand` set, so Duplicate keeps it touched (rule 8).
 
 ## Bags and cabin warning
 
@@ -157,6 +159,15 @@ Where the sections above are silent, phase 6 builds this.
 - **Add task.** A sheet listing the active templates that have no live task on the trip, including those whose task was removed earlier, by the user or by a tag or switch turned off (marked "Removed earlier"). Tapping one adds it, and the sheet stays open for more. A task removed earlier comes back as the same task: `deletedAt`, `removedByUser` and `done` are cleared, and its name and order are kept. Anything else becomes a new task with the template's name and order. Either way the task is touched (rule 18). A one-off task has a name of up to 60 characters, no template, and goes at the end of the list, with an order one more than the highest on the trip. Rule 4 never adds or removes one-off tasks.
 - **Duplicate.** Tasks are copied as rule 8 says.
 
+## Export, import and updates in phase 7
+
+Where the sections above are silent, phase 7 builds this.
+
+- **Export.** In Settings. The file holds all nine lists in the Backup file layout, every record as stored, deleted ones included, as JSON indented by two spaces. The date in the file name is today's date on the phone. Where the phone can share files, the share sheet opens with the file, so iPhone offers Save to Files. Otherwise the file downloads. When the export finishes, a message gives the file name and the number of records. Closing the share sheet without choosing anything saves nothing and says so.
+- **Import screen.** An Import button in Settings opens a full import screen, with a button back to Settings. When the phone has no data, the Masterfile tab shows the same import flow in place. Both use the same import code. The steps: choose a file. If it cannot be read or is not a valid backup, say why and offer to choose another. Otherwise show the file name and the record counts for each list. If the phone holds any data, offer to export it first, with Export current data and Skip. Then ask for confirmation, saying that everything on the phone will be replaced and that this cannot be undone. Cancel leaves everything as it was. The import is one transaction, so a failed import leaves the phone's data unchanged. The result shows the counts imported. When the phone holds no data, the export offer is skipped, as there is nothing to export.
+- **Update banner.** When a new version is waiting, a small banner at the top of the screen says so, with a Reload button. It stays until tapped. Tapping it switches to the new version and reloads. The app never reloads by itself, even if the new version takes control some other way. Fully closing and reopening the app also loads a waiting version, as for any web app.
+- **Version label.** Under the Settings title, for example "Version 0.7.0 · abc1234": the `package.json` version and the short hash of the commit the app was built from.
+
 ## Masterfile and tag behaviour
 
 - **Search.** Ignores case and accents. Every word typed must appear in the item's name, in any order. An empty search matches everything.
@@ -173,13 +184,17 @@ Where the sections above are silent, phase 6 builds this.
 - On launch, call `navigator.storage.persist()` and show the result in Settings.
 - All app files are cached for offline use after the first visit.
 - When a new version is available, show a small banner offering to reload. Never reload without the user tapping it.
+- Check for a new version at launch and again whenever the app returns to the foreground.
+- Settings shows a version label made at build time from the `package.json` version and the short commit hash, so an update can be confirmed at a glance.
 
 ## Export and import
 
 - Export writes every record, including deleted ones, to one JSON file named `baggage-control-backup-YYYY-MM-DD.json`. Use the Web Share API with a file where supported, so iPhone offers Save to Files. Fall back to a download.
 - The file format matches `seed.json`, with `format` set to `packing-app-backup` and a `version` number.
 - Import reads a file chosen by the user, checks the format and version, shows the record counts, and asks for confirmation before replacing all data on the phone.
+- Before an import replaces data, the app offers to export a backup of the current data first. The user can decline.
 - Missing `createdAt`, `updatedAt` or `deletedAt` fields are filled on import. Missing IDs in records that reference each other are an error.
+- A trip task without `addedByHand` is read as `false` on import.
 - When the database is empty on first launch, the Masterfile tab shows an import prompt.
 
 ## Backup file layout
@@ -192,6 +207,7 @@ Where the sections above are silent, phase 6 builds this.
 - `tags` records have `id`, `name` and `kind` (`"system"` or `"activity"`). `seed.json` has no `archived` field on tags, so a missing `archived` is treated as `false`.
 - `masterItems` records have `id`, `name`, `categoryId`, `order`, `tagIds`, `defaultOn`, `packLast`, `keepInCabin` and `archived`.
 - `taskTemplates` records have `id`, `name`, `tagIds`, `order` and `archived`.
+- `tripTasks` records carry `addedByHand`. A missing `addedByHand`, as in files exported before phase 7, is read as `false` on import. Adding it does not change the format: `version` stays `1`.
 - In `seed.json`, `trips`, `bags`, `tripItems`, `occasions` and `tripTasks` are empty lists.
 - `seed.json` leaves out `createdAt`, `updatedAt` and `deletedAt` on every record. Import fills them in.
 - The two system tags always use the literal IDs `tag-flying` and `tag-borders`.
@@ -235,7 +251,7 @@ Build one phase per session. Stop at the end of the phase, commit, and describe 
 | 5 | Occasions tab and occasion items with labels | Add a wedding and find its items in both views |
 | 6 | Task library and trip tasks driven by tags and switches | Turn flying off and on and watch the tasks |
 | 7 | Export, full import screen, update banner, a version label in Settings, so an update can be confirmed at a glance | Export, delete the app, reinstall and restore |
-| 8 | Touch targets, empty states, error messages, final pass | Use it for a real trip |
+| 8 | Touch targets, empty states, error messages, final pass. Run `npm audit`: the report says which packages the warnings come from and whether any reach the published app, and only warnings that can be fixed without breaking changes are fixed | Use it for a real trip |
 
 ## Out of scope
 
@@ -246,3 +262,5 @@ Sharing, other travellers, weight tracking, photos, return-trip mode, usage summ
 Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating, bulk edit of flags (default on, pack last, keep in cabin) in select mode, adding, renaming and archiving categories on the phone, recently deleted trips with a restore action, screen tests with a DOM test setup.
 
 Restore a removed occasion item from its occasion card
+
+Restore removed one-off tasks and items

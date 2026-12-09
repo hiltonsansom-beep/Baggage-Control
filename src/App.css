@@ -700,3 +700,24 @@ textarea.input {
 .list.flush {
   padding: 0;
 }
+
+/* ---- Phase 7: update banner ---- */
+
+/* Stays in view at the top while the screen scrolls: above the content, below sheets */
+.update-banner {
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + var(--space-s));
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-s) var(--space-s) var(--space-m);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.update-banner p {
+  flex: 1;
+}

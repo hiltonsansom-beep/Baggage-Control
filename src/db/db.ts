@@ -42,6 +42,18 @@ export class BaggageControlDB extends Dexie {
       occasions: 'id, tripId',
       tripTasks: 'id, tripId',
     });
+    // Version 2 (phase 7): trip tasks gain `addedByHand`. No index changes. Tasks
+    // stored before it have none, and SPEC.md treats a missing one as false.
+    this.version(2)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('tripTasks')
+          .toCollection()
+          .modify((task: Partial<TripTask>) => {
+            if (task.addedByHand === undefined) task.addedByHand = false;
+          }),
+      );
   }
 
   /** The Dexie table for each backup list name. */
