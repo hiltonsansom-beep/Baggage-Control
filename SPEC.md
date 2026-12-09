@@ -45,7 +45,12 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 
 ## Records
 
-Every record has `id` (permanent UUID), `createdAt`, `updatedAt` and `deletedAt` (empty unless deleted). Nothing is erased outright. Lists ignore records with `deletedAt` set.
+Every record has `id`, `createdAt`, `updatedAt` and `deletedAt` (empty unless deleted). Nothing is erased outright. Lists ignore records with `deletedAt` set.
+
+- `id` is a permanent string. Records created in the app use UUIDs. Imported records keep the IDs in the file, which can be any non-empty string that is unique within its list, such as `cat-clothing`, `tag-ski` or `item-wool-socks`. References between records match on the exact string.
+- `createdAt` and `updatedAt` are ISO 8601 date-time strings. `deletedAt` is an ISO 8601 date-time string, or `null` when the record is not deleted.
+- Trip and occasion dates are `YYYY-MM-DD` strings. An occasion `time` is `HH:MM`, or `null` when not set.
+- Empty optional references (`masterItemId`, `bagId`, `occasionId`, `templateId`) are `null`. Import also reads a missing or empty-string value as `null`.
 
 | Record | Fields |
 |---|---|
@@ -108,6 +113,21 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 - Missing `createdAt`, `updatedAt` or `deletedAt` fields are filled on import. Missing IDs in records that reference each other are an error.
 - When the database is empty on first launch, the Masterfile tab shows an import prompt.
 
+## Backup file layout
+
+`seed.json` and every export share one layout.
+
+- Top-level fields are `format`, always `"packing-app-backup"`, and `version`, the number `1`. Then nine lists, always present even when empty: `categories`, `tags`, `masterItems`, `taskTemplates`, `trips`, `bags`, `tripItems`, `occasions` and `tripTasks`.
+- Each record carries the fields listed for it under Records, plus `id`.
+- `categories` records have `id`, `name` and `order`.
+- `tags` records have `id`, `name` and `kind` (`"system"` or `"activity"`). `seed.json` has no `archived` field on tags, so a missing `archived` is treated as `false`.
+- `masterItems` records have `id`, `name`, `categoryId`, `order`, `tagIds`, `defaultOn`, `packLast`, `keepInCabin` and `archived`.
+- `taskTemplates` records have `id`, `name`, `tagIds`, `order` and `archived`.
+- In `seed.json`, `trips`, `bags`, `tripItems`, `occasions` and `tripTasks` are empty lists.
+- `seed.json` leaves out `createdAt`, `updatedAt` and `deletedAt` on every record. Import fills them in.
+- The two system tags always use the literal IDs `tag-flying` and `tag-borders`.
+- Exports use the same layout, with every record carrying `createdAt`, `updatedAt` and `deletedAt`.
+
 ## Look
 
 One fixed light theme with a standard text size. Touch targets at least 44 by 44 points. Mobile layout only.
@@ -118,14 +138,17 @@ One fixed light theme with a standard text size. Touch targets at least 44 by 44
   | Name | Value | Use |
   |---|---|---|
   | Signature Olive | `#626B46` | Primary buttons, active tab, brand identity |
-  | Soft Sage | `#A6AD92` | Progress fill, illustrations. Never text |
+  | Soft Sage | `#A6AD92` | Progress bars and decorative shapes only. Never text |
   | Warm Sand | `#DFD2BE` | Secondary cards, category backgrounds |
   | Soft Ivory | `#F7F5EF` | Main app background |
   | Pure White | `#FFFFFF` | Cards, inputs, elevated surfaces |
   | Deep Charcoal | `#30352D` | Primary text and headings |
-  | Muted Terracotta | `#AA7057` | Warning fills, borders and icons. Never small text; warning text uses `#8F5A43` |
+  | Muted Terracotta | `#AA7057` | Warning fills, borders and icons. Never text |
+  | Deep Terracotta | `#8F5A43` | Warning text (5.2:1 on ivory). Derived from Muted Terracotta for contrast |
+  | Muted Charcoal | `#666B5E` | Secondary text (5.0:1 on ivory) |
+  | Sand Hairline | `#E6DFD0` | Borders and dividers, a light tint of Warm Sand |
 
-- **Typography.** Manrope throughout, self-hosted (Latin and Latin Extended) so it works offline.
+- **Typography.** Manrope throughout, bundled in `src/fonts/` (Latin and Latin Extended) so it works offline. Never loaded from Google Fonts or any other third-party host.
 - **Voice.** Sophisticated, organised, reassuring, subtly witty. Like a stylish friend who travels often: an occasional dry line, never a joke in every message, and never at the cost of clarity in warnings or errors.
 - **Where it lives.** All colours, fonts, radii and spacing are in `src/theme.ts`. Nothing else hard-codes them.
 

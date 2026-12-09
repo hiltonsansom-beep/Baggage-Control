@@ -32,7 +32,10 @@ export const theme = {
   font: {
     family:
       '"Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-    size: '17px',
+    size: '17px', // standard body text
+    sizeSmall: '14px', // counts, captions, tab labels
+    sizeHeading: '20px', // section headings
+    sizeTitle: '30px', // screen titles
     weightBody: '500',
     weightStrong: '700',
   },
@@ -70,6 +73,9 @@ export function applyTheme(root: HTMLElement = document.documentElement): void {
     '--color-warning-text': color.warningText,
     '--font-family': font.family,
     '--font-size': font.size,
+    '--font-size-small': font.sizeSmall,
+    '--font-size-heading': font.sizeHeading,
+    '--font-size-title': font.sizeTitle,
     '--font-weight-body': font.weightBody,
     '--font-weight-strong': font.weightStrong,
     '--radius-control': radius.control,

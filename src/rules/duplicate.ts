@@ -1,0 +1,104 @@
+// Rule 8 (SPEC.md): duplicate a trip.
+import type { Bag, MasterItem, Occasion, Trip, TripItem, TripTask } from '../db/types';
+import { isLive, type RuleContext } from './context';
+import { addDays, daysBetween } from './dates';
+
+export interface DuplicateInput {
+  trip: Trip;
+  bags: readonly Bag[];
+  tripItems: readonly TripItem[];
+  occasions: readonly Occasion[];
+  tripTasks: readonly TripTask[];
+  masterItems: readonly MasterItem[];
+  newStartDate: string;
+  newEndDate: string;
+  /** Defaults to the source trip's name. */
+  newName?: string;
+  ctx: RuleContext;
+}
+
+export interface DuplicateResult {
+  trip: Trip;
+  bags: Bag[];
+  tripItems: TripItem[];
+  occasions: Occasion[];
+  tripTasks: TripTask[];
+}
+
+/**
+ * Creates a new trip copying settings, bags, items, quantities, allocations,
+ * notes, occasions and tasks. Clears every tick and to-buy flag and resets
+ * touched. Occasion dates move by the same number of days as the start date.
+ * Items whose master item is now archived are left out.
+ *
+ * Details where SPEC.md is silent:
+ * - Deleted records (including user removals) are not copied.
+ * - Items whose master item is deleted or missing are left out, like archived ones.
+ * - A reference to a bag or occasion that was not copied becomes null.
+ */
+export function duplicateTrip(input: DuplicateInput): DuplicateResult {
+  const { trip, ctx } = input;
+  const shift = daysBetween(trip.startDate, input.newStartDate);
+  const stamp = { createdAt: ctx.now, updatedAt: ctx.now, deletedAt: null };
+
+  const newTrip: Trip = {
+    ...trip,
+    ...stamp,
+    id: ctx.newId(),
+    name: input.newName ?? trip.name,
+    startDate: input.newStartDate,
+    endDate: input.newEndDate,
+    activeTagIds: [...trip.activeTagIds],
+  };
+
+  const bagIds = new Map<string, string>();
+  const bags = input.bags
+    .filter((b) => b.tripId === trip.id && isLive(b))
+    .map((b) => {
+      const id = ctx.newId();
+      bagIds.set(b.id, id);
+      return { ...b, ...stamp, id, tripId: newTrip.id };
+    });
+
+  const occasionIds = new Map<string, string>();
+  const occasions = input.occasions
+    .filter((o) => o.tripId === trip.id && isLive(o))
+    .map((o) => {
+      const id = ctx.newId();
+      occasionIds.set(o.id, id);
+      return { ...o, ...stamp, id, tripId: newTrip.id, date: addDays(o.date, shift) };
+    });
+
+  const usableMasters = new Set(
+    input.masterItems.filter((m) => isLive(m) && !m.archived).map((m) => m.id),
+  );
+  const tripItems = input.tripItems
+    .filter((i) => i.tripId === trip.id && isLive(i))
+    .filter((i) => i.masterItemId === null || usableMasters.has(i.masterItemId))
+    .map((i) => ({
+      ...i,
+      ...stamp,
+      id: ctx.newId(),
+      tripId: newTrip.id,
+      bagId: i.bagId === null ? null : (bagIds.get(i.bagId) ?? null),
+      occasionId: i.occasionId === null ? null : (occasionIds.get(i.occasionId) ?? null),
+      packed: false,
+      toBuy: false,
+      touched: false,
+      removedByUser: false,
+    }));
+
+  const tripTasks = input.tripTasks
+    .filter((t) => t.tripId === trip.id && isLive(t))
+    .map((t) => ({
+      ...t,
+      ...stamp,
+      id: ctx.newId(),
+      tripId: newTrip.id,
+      done: false,
+      touched: false,
+      removedByUser: false,
+    }));
+
+  return { trip: newTrip, bags, tripItems, occasions, tripTasks };
+}
