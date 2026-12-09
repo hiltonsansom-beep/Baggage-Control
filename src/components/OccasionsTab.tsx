@@ -8,7 +8,7 @@ import type { TripsRoute } from '../screens/tripsRoute';
 import { hasCabinWarning } from '../rules/cabin';
 import { liveContext } from '../rules/context';
 import { occasionItemsOf, sortOccasions } from '../rules/occasions';
-import { formatDate, formatOccasionLabel, plural } from '../trips/format';
+import { formatDate, formatOccasionLabel, occasionDateWarningText, plural } from '../trips/format';
 import { addOccasion, deleteOccasion, saveOccasion } from '../trips/occasionStore';
 import { ItemSheetFlow } from './ItemSheetFlow';
 import { OccasionSheet } from './OccasionSheet';
@@ -66,6 +66,8 @@ export function OccasionsTab({
 
       {sorted.map((occasion) => {
         const own = occasionItemsOf(occasion.id, items);
+        // Rule 17: worked out from the trip's dates as they are now, so it follows any change to them.
+        const dateWarning = occasionDateWarningText(occasion.date, trip);
         return (
           <section key={occasion.id} className="card stack">
             <div className="card-row">
@@ -75,6 +77,7 @@ export function OccasionsTab({
               </button>
             </div>
             <p className="muted small">{[formatDate(occasion.date), occasion.time].filter(Boolean).join(' · ')}</p>
+            {dateWarning && <p className="row-warn">{dateWarning}</p>}
             {occasion.note && <p>{occasion.note}</p>}
 
             {own.length === 0 ? (
@@ -118,7 +121,7 @@ export function OccasionsTab({
         <OccasionSheet
           key="add"
           occasion={null}
-          defaultDate={trip.startDate}
+          trip={trip}
           itemCount={0}
           onSave={async (draft) => {
             const occasion = await addOccasion(db, trip.id, draft, liveContext());
@@ -133,7 +136,7 @@ export function OccasionsTab({
         <OccasionSheet
           key={editing.id}
           occasion={editing}
-          defaultDate={trip.startDate}
+          trip={trip}
           itemCount={occasionItemsOf(editing.id, items).length}
           onSave={async (draft) => {
             const saved = await saveOccasion(db, editing.id, draft, new Date().toISOString());
