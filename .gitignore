@@ -1,0 +1,23 @@
+# Personal data - must never be committed (see SPEC.md, Privacy rule)
+seed.json
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dev-dist/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment files
+.env
+.env.*
+
+# Editor and OS files
+.DS_Store
+.vscode/
+.idea/

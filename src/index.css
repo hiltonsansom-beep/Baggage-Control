@@ -1,0 +1,26 @@
+/* Colours, font and sizes come from theme.ts via CSS variables. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  -webkit-text-size-adjust: 100%;
+}
+
+.shell {
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+h1 {
+  margin: 0 0 8px;
+}
+
+p {
+  color: var(--color-text-muted);
+}
