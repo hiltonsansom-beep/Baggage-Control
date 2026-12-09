@@ -6,7 +6,7 @@
 // in phase 4": counts are always full totals (they ignore hide-ticked, search
 // and filters), a group is shown while any of its lines matches the search and
 // filters, and the tag filter uses the master item's current tags.
-import type { Bag, Category, MasterItem, TripItem } from '../db/types';
+import type { Bag, Category, MasterItem, Occasion, TripItem } from '../db/types';
 import { matchesSearch } from '../masterfile/search';
 import { bagWarningCount } from './cabin';
 import { isLive } from './context';
@@ -57,6 +57,8 @@ export interface PackingViewInput {
   masterItems: readonly MasterItem[];
   bags: readonly Bag[];
   items: readonly TripItem[];
+  /** The trip's occasions. Used to order occasion items and to search by occasion name. */
+  occasions?: readonly Occasion[];
   filter: PackingFilter;
   hideTicked: boolean;
   /** Lines ticked a moment ago. With hide-ticked on they stay visible until the moment passes. */
@@ -67,11 +69,17 @@ const notNull = <T>(value: T | null): value is T => value !== null;
 
 export function buildPackingView(input: PackingViewInput): PackingGroup[] {
   const { mode, flying, categories, masterItems, bags, items, filter, hideTicked, lingering } = input;
+  const occasions = input.occasions ?? [];
   const live = items.filter(isLive);
   const masterTags = new Map(masterItems.map((m) => [m.id, m.tagIds]));
+  const occasionNames = new Map(occasions.filter(isLive).map((o) => [o.id, o.name]));
+
+  // Search looks at the name. An occasion item is also found by its description and its occasion's name.
+  const searchText = (item: TripItem): string =>
+    item.occasionId === null ? item.name : `${item.name} ${item.occasionDescription} ${occasionNames.get(item.occasionId) ?? ''}`;
 
   const matches = (item: TripItem): boolean =>
-    matchesSearch(item.name, filter.query) &&
+    matchesSearch(searchText(item), filter.query) &&
     (filter.categoryId === null || item.categoryId === filter.categoryId) &&
     (filter.tagId === null ||
       (item.masterItemId !== null && (masterTags.get(item.masterItemId) ?? []).includes(filter.tagId))) &&
@@ -97,8 +105,8 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
 
   if (mode === 'category') {
     // Rule 10: pack-last lines leave their category and form one group at the end.
-    const regular = groupTripItems(categories, live.filter((i) => !i.packLast), masterItems);
-    const last = groupTripItems(categories, live.filter((i) => i.packLast), masterItems).flatMap((g) => g.items);
+    const regular = groupTripItems(categories, live.filter((i) => !i.packLast), masterItems, occasions);
+    const last = groupTripItems(categories, live.filter((i) => i.packLast), masterItems, occasions).flatMap((g) => g.items);
     return [
       ...regular.map((g) => makeGroup(`category:${g.category.id}`, g.category.name, g.items, 0, false)),
       makeGroup('pack-last', 'Pack last', last, 0, false),
@@ -106,7 +114,7 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
   }
 
   // One list in category order, then master item order, that both views draw from.
-  const ordered = groupTripItems(categories, live, masterItems).flatMap((g) => g.items);
+  const ordered = groupTripItems(categories, live, masterItems, occasions).flatMap((g) => g.items);
   const liveBags = bags.filter(isLive).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   const knownBagIds = new Set(liveBags.map((b) => b.id));
   return [

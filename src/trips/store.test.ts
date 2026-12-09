@@ -234,11 +234,27 @@ describe('Duplicate: written to the database', () => {
     const items = await itemsOf(copy.id);
     expect(items).toHaveLength(6);
     const socks = items.find((i) => i.name === 'Ski socks')!;
-    expect(socks).toMatchObject({ quantity: 4, note: 'Wool', packed: false, toBuy: false, touched: false, bagId: bags.find((b) => b.name === 'Suitcase')!.id });
-    expect(items.every((i) => !i.packed && !i.toBuy && !i.touched)).toBe(true);
+    // The socks were placed in the Suitcase, so the copy marks them touched (rule 8). Lines with no bag are untouched.
+    expect(socks).toMatchObject({ quantity: 4, note: 'Wool', packed: false, toBuy: false, touched: true, bagId: bags.find((b) => b.name === 'Suitcase')!.id });
+    expect(items.every((i) => !i.packed && !i.toBuy)).toBe(true);
+    expect(items.every((i) => i.touched === (i.bagId !== null))).toBe(true);
     const tasks = await tasksOf(copy.id);
     expect(tasks).toHaveLength(4);
     expect(tasks.every((t) => !t.done && !t.touched)).toBe(true);
+  });
+
+  it('rule 8: switching a tag off on the copy keeps an item that was placed in a bag, and removes the untouched ones', async () => {
+    const db = await freshDb();
+    const source = await packedSkiTrip(); // Ski socks are in the Suitcase. Sunglasses are not in a bag.
+    const copy = await duplicateTripInDb(db, source.id, { name: 'Copy', startDate: '2028-03-10', endDate: '2028-03-17' }, ids('dup', LATER));
+    const liveNames = async () => (await itemsOf(copy.id)).filter((i) => i.deletedAt === null).map((i) => i.name);
+    expect(await liveNames()).toEqual(expect.arrayContaining(['Ski socks', 'Sunglasses']));
+
+    await editTrip(db, copy.id, { ...skiDraft, name: 'Copy', startDate: '2028-03-10', endDate: '2028-03-17', activeTagIds: [] }, ids('off', LATER));
+
+    const after = await liveNames();
+    expect(after).toContain('Ski socks'); // bagged, so touched: it stays
+    expect(after).not.toContain('Sunglasses'); // loose and untouched: it goes
   });
 
   it('moves occasion dates by the same number of days as the start date', async () => {

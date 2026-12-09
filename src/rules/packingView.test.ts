@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Bag, TripItem } from '../db/types';
+import type { Bag, Occasion, TripItem } from '../db/types';
 import { fixtureRecords, NOW, testContext } from '../test/fixture';
 import { tripItemFromMaster } from './autofill';
 import { starterBags } from './bags';
+import { occasionItemFromMaster, occasionOneOffItem } from './occasions';
 import {
   buildPackingView,
   isFilteringPacking,
@@ -354,5 +355,162 @@ describe('cabin warning count on a bag (bag view)', () => {
     const asHold = bags.map((b) => (b.id === cabin.id ? { ...b, kind: 'hold' as const } : b));
     const inCabin = items().map((i) => ({ ...i, bagId: cabin.id }));
     expect(group(bagView({ items: inCabin, bags: asHold }), 'Cabin bag').warnings).toBe(2);
+  });
+});
+
+
+describe('occasion items (rule 7)', () => {
+  const stamp = { createdAt: NOW, updatedAt: NOW, deletedAt: null, tripId: 'trip-1', note: '' };
+  const wedding: Occasion = { ...stamp, id: 'occ-wedding', name: 'Wedding', date: '2027-07-03', time: '15:00' };
+  const dinner: Occasion = { ...stamp, id: 'occ-dinner', name: 'Dinner', date: '2027-07-04', time: null };
+  // Deliberately out of order, so the view has to sort them.
+  const occasions = [dinner, wedding];
+
+  const master = (id: string) => masterItems.find((m) => m.id === id)!;
+  const forOccasion = (masterId: string, occasion: Occasion, description: string, extra: Partial<TripItem> = {}): TripItem => ({
+    ...occasionItemFromMaster(master(masterId), occasion, description, testContext()),
+    id: `${occasion.id}-${masterId}-${description}`,
+    ...extra,
+  });
+  const oneOffFor = (occasion: Occasion, name: string, description: string, extra: Partial<TripItem> = {}): TripItem => ({
+    ...occasionItemFromMaster(master('item-tshirt'), occasion, description, testContext()),
+    ...occasionOneOffItem(occasion, name, 'cat-clothes', description, testContext()),
+    id: `${occasion.id}-oneoff-${name}`,
+    ...extra,
+  });
+  const withOccasions = (extraItems: TripItem[], base: TripItem[] = items()) => [...base, ...extraItems];
+  const v = (over: Partial<PackingViewInput> = {}) => view({ occasions, ...over });
+  const bv = (over: Partial<PackingViewInput> = {}) => bagView({ occasions, ...over });
+  const described = (lines: TripItem[]) => lines.map((l) => `${l.name}|${l.occasionDescription}`);
+
+  const shirts = () => [forOccasion('item-tshirt', dinner, 'Cream polo'), forOccasion('item-tshirt', wedding, 'Navy linen')];
+
+  it('category view: an occasion item sits in its normal category, after the generic line for the same item, by occasion date', () => {
+    const groups = v({ items: withOccasions(shirts()) });
+    expect(titles(groups)).toEqual(['Clothes', 'Documents', 'Pack last']);
+    expect(described(groups[0].lines)).toEqual(['T-shirt|', 'T-shirt|Navy linen', 'T-shirt|Cream polo', 'Ski socks|', 'Sunglasses|']);
+  });
+
+  it('category view: occasion items of the same type and occasion go by description', () => {
+    const groups = v({ items: withOccasions([forOccasion('item-tshirt', wedding, 'White'), forOccasion('item-tshirt', wedding, 'Navy')]) });
+    expect(described(groups[0].lines).slice(0, 3)).toEqual(['T-shirt|', 'T-shirt|Navy', 'T-shirt|White']);
+  });
+
+  it('category view: a one-off occasion item goes among the one-offs at the end of its category', () => {
+    const groups = v({ items: withOccasions([oneOffFor(wedding, 'Fascinator', 'Sage green'), oneOff('Beach tent')]) });
+    expect(names(groups[0].lines)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses', 'Beach tent', 'Fascinator']);
+  });
+
+  it('category view: a pack-last occasion item goes in the Pack last group with its description', () => {
+    const groups = v({ items: withOccasions([forOccasion('item-toothbrush', wedding, 'Travel size')]) });
+    expect(described(groups.at(-1)!.lines)).toEqual(['Toothbrush|', 'Toothbrush|Travel size']);
+  });
+
+  it('bag view: an occasion item sits in its own bag, or Unassigned when it has none', () => {
+    const inCase = forOccasion('item-tshirt', wedding, 'Navy linen', { bagId: suitcase.id });
+    const loose = forOccasion('item-tshirt', dinner, 'Cream polo');
+    const groups = bv({ items: [inCase, loose, line('item-tshirt', { bagId: suitcase.id })] });
+    expect(titles(groups)).toEqual(['Unassigned', 'Suitcase']);
+    expect(described(groups[0].lines)).toEqual(['T-shirt|Cream polo']);
+    expect(described(group(groups, 'Suitcase').lines)).toEqual(['T-shirt|', 'T-shirt|Navy linen']);
+  });
+
+  it('bag view: a pack-last occasion item sits under the Pack last divider in its bag', () => {
+    const groups = bv({ items: [forOccasion('item-toothbrush', wedding, 'Travel size', { bagId: suitcase.id }), line('item-tshirt', { bagId: suitcase.id })] });
+    const suit = group(groups, 'Suitcase');
+    expect(described(suit.lines)).toEqual(['T-shirt|']);
+    expect(described(suit.lastLines)).toEqual(['Toothbrush|Travel size']);
+  });
+
+  it('both views show the same occasion item, carrying the occasion id the label is made from', () => {
+    const item = forOccasion('item-tshirt', wedding, 'Navy linen', { bagId: suitcase.id });
+    const inCategory = v({ items: [item] })[0].lines[0];
+    const inBag = bv({ items: [item] })[0].lines[0];
+    expect(inCategory).toBe(item);
+    expect(inBag).toBe(item);
+    expect(inCategory.occasionId).toBe('occ-wedding');
+  });
+
+  it('are counted as lines of their own, never within a generic quantity', () => {
+    const generic = line('item-tshirt', { quantity: 4 });
+    const all = [generic, ...shirts()];
+    const clothes = v({ items: all })[0];
+    expect([clothes.packed, clothes.total]).toEqual([0, 3]); // three lines, whatever the quantity
+    expect(packedCount(all)).toEqual({ packed: 0, total: 3 });
+    expect(generic.quantity).toBe(4);
+  });
+
+  it('ticking an occasion item packs that line only, and group and overall counts follow', () => {
+    const all = withOccasions(shirts()).map((i) => (i.occasionDescription === 'Navy linen' ? { ...i, packed: true } : i));
+    const clothes = v({ items: all })[0];
+    expect([clothes.packed, clothes.total]).toEqual([1, 5]);
+    expect(packedCount(all)).toEqual({ packed: 1, total: 8 });
+    expect(all.find((i) => i.name === 'T-shirt' && i.occasionId === null)!.packed).toBe(false);
+  });
+
+  it('the counts add up to the overall count in both views, whether or not ticked lines are hidden', () => {
+    const all = withOccasions(shirts()).map((i) => (i.occasionId !== null && i.occasionDescription === 'Cream polo' ? { ...i, packed: true } : i));
+    const overall = packedCount(all);
+    for (const hideTicked of [false, true]) {
+      for (const mode of ['category', 'bag'] as const) {
+        const groups = buildPackingView({ mode, flying: true, categories, masterItems, bags, items: all, occasions, filter: NO_PACKING_FILTER, hideTicked, lingering: new Set() });
+        expect(groups.reduce((n, g) => n + g.packed, 0)).toBe(overall.packed);
+        expect(groups.reduce((n, g) => n + g.total, 0)).toBe(overall.total);
+      }
+    }
+  });
+
+  it('hide-ticked hides a ticked occasion item but not the generic line, and a lingering one stays for the undo moment', () => {
+    const all = withOccasions(shirts()).map((i) => (i.occasionDescription === 'Navy linen' ? { ...i, packed: true } : i));
+    expect(described(v({ items: all, hideTicked: true })[0].lines)).toEqual(['T-shirt|', 'T-shirt|Cream polo', 'Ski socks|', 'Sunglasses|']);
+    const lingering = new Set(['occ-wedding-item-tshirt-Navy linen']);
+    expect(described(v({ items: all, hideTicked: true, lingering })[0].lines)).toContain('T-shirt|Navy linen');
+  });
+
+  it('the category filter, tag filter and to-buy filter apply to occasion items', () => {
+    const socks = forOccasion('item-ski-socks', wedding, 'Wool', { toBuy: true });
+    const all = withOccasions([socks, ...shirts()]);
+    expect(described(v({ items: all, filter: filter({ toBuy: true }) })[0].lines)).toEqual(['Ski socks|Wool']);
+    expect(described(v({ items: all, filter: filter({ tagId: 'tag-ski' }) })[0].lines)).toEqual(['Ski socks|', 'Ski socks|Wool', 'Sunglasses|']);
+    expect(titles(v({ items: all, filter: filter({ categoryId: 'cat-docs' }) }))).toEqual(['Documents']);
+    expect(described(v({ items: all, filter: filter({ toBuy: true, tagId: 'tag-ski', query: 'wool' }) })[0].lines)).toEqual(['Ski socks|Wool']);
+  });
+
+  it('search finds an occasion item by its description', () => {
+    const groups = v({ items: withOccasions(shirts()), filter: filter({ query: 'navy' }) });
+    expect(described(groups[0].lines)).toEqual(['T-shirt|Navy linen']);
+  });
+
+  it('search finds an occasion item by the name of its occasion, and not the generic lines', () => {
+    const all = withOccasions([...shirts(), forOccasion('item-passport', wedding, 'In the blue folder')]);
+    const groups = v({ items: all, filter: filter({ query: 'wedding' }) });
+    expect(groups.flatMap((g) => described(g.lines))).toEqual(['T-shirt|Navy linen', 'Passport|In the blue folder']);
+  });
+
+  it('search needs every word, across name, description and occasion name', () => {
+    const all = withOccasions(shirts());
+    expect(described(v({ items: all, filter: filter({ query: 'shirt linen wedding' }) })[0].lines)).toEqual(['T-shirt|Navy linen']);
+    expect(v({ items: all, filter: filter({ query: 'shirt linen dinner' }) })).toEqual([]);
+  });
+
+  it('without the occasions, search still finds an occasion item by name and description', () => {
+    const groups = view({ items: withOccasions(shirts()), filter: filter({ query: 'cream' }) });
+    expect(described(groups[0].lines)).toEqual(['T-shirt|Cream polo']);
+  });
+
+  it('a generic line is never found by an occasion’s description', () => {
+    expect(names(v({ items: withOccasions(shirts()), filter: filter({ query: 'linen' }) })[0].lines)).toEqual(['T-shirt']);
+    expect(v({ items: withOccasions(shirts()), filter: filter({ query: 'linen' }) })[0].lines[0].occasionId).toBe('occ-wedding');
+  });
+
+  it('the cabin warning applies: a keep-in-cabin occasion item in a hold bag is counted on that bag', () => {
+    const passports = [
+      line('item-passport', { bagId: suitcase.id }),
+      forOccasion('item-passport', wedding, 'For the wedding trip', { bagId: suitcase.id }),
+      forOccasion('item-passport', dinner, 'Spare', { bagId: cabin.id }),
+    ];
+    const groups = bv({ items: passports });
+    expect(group(groups, 'Suitcase').warnings).toBe(2);
+    expect(group(groups, 'Cabin bag').warnings).toBe(0);
   });
 });

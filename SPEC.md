@@ -37,7 +37,7 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 | Bags tab | List of bags with name and kind. Add, rename, change kind, delete. On me is built in and cannot be deleted |
 | Occasions tab | Occasions in date order. Each shows name, date, optional time, note and its items. Add, edit, delete |
 | Tasks tab | The trip's tasks with ticks. Add a one-off task, remove a task |
-| Trip item sheet | Quantity, bag, to buy, note, remove from trip, save to masterfile (for one-offs) |
+| Trip item sheet | Quantity, bag, to buy, note, remove from trip, save to masterfile (for one-offs). For an occasion item, also its occasion and its description |
 | Add to trip | Masterfile items not on the trip, grouped by category, with search and multi-select. Includes default-off items and items removed earlier. Also a one-off item with name and category |
 | Masterfile | All active items grouped by category, with search and filters for category and tag. Add and edit items. Archive items. Select mode for bulk edit. Archived view with restore |
 | Task library | Task templates with their tags. Add, edit, archive |
@@ -76,10 +76,10 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 2. **Snapshot.** A trip item copies name, categoryId, packLast and keepInCabin from its master item when created. Later masterfile edits do not change existing trip items.
 3. **Touched.** A trip item becomes touched when it is ticked, or when its quantity, bag, note or to-buy flag is changed. A trip item added to a trip by hand through Add to trip, whether a masterfile item or a one-off, is touched from the moment it is added, so turning a tag or switch off never removes it. This includes an item added back after the user removed it. Items added by auto-fill, including those added when a tag or switch is turned on, start untouched. A trip task becomes touched when it is ticked or renamed.
 4. **Changing a trip after creation.** When a tag or switch is turned on, matching master items and task templates are added unless they are already on the trip or were removed by the user. When one is turned off, matching items and tasks are removed if they are untouched and no longer match any active tag. Touched ones stay. Saving does not change bags by itself. The flying switch can offer to add or remove bags, as rule 15 describes.
-5. **Removing from a trip.** Sets `deletedAt` and `removedByUser`. The item can be added back through Add to trip, which clears both.
+5. **Removing from a trip.** Sets `deletedAt` and `removedByUser`. The item can be added back through Add to trip, which clears both and also clears its packed tick, so a returning item always needs packing again. Its quantity and note are kept.
 6. **Quantity.** Defaults to 1. Ticking is one tick per line whatever the quantity.
 7. **Occasion items.** Created from the occasion screen. The user picks a master item as the type, or enters a one-off name and category, then adds a free-text description such as colour and brand. Each one is its own trip item with `occasionId` set and is never counted within a generic quantity. It shows in its normal category with a label of occasion name and date in both views.
-8. **Duplicate.** Creates a new trip copying settings, bags, items, quantities, allocations, notes, occasions and tasks. Clears every tick and every to-buy flag, and resets touched. The user sets new dates, and occasion dates move by the same number of days as the start date. Items whose master item is now archived are left out. Changing a trip's dates later does not move occasions.
+8. **Duplicate.** Creates a new trip copying settings, bags, items, quantities, allocations, notes, occasions and tasks. Clears every tick and every to-buy flag, and resets touched, except that every copied line that has a bag is marked touched, so a later tag switch-off cannot remove an item that was placed in a bag. The user sets new dates, and occasion dates move by the same number of days as the start date. Items whose master item is now archived are left out. Changing a trip's dates later does not move occasions.
 9. **Progress.** Packed count equals ticked lines over all lines on the trip. Tasks are not counted. Counts always show full totals, also when ticked items are hidden.
 10. **Pack last.** In category view, pack-last items sit in their own group at the end of the list. In bag view, they sit at the bottom of their bag under a Pack last divider.
 11. **Unassigned.** In bag view, items with no bag sit in an Unassigned group at the top.
@@ -87,6 +87,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 13. **Archive.** Archived master items disappear from the masterfile, auto-fill and Add to trip, but stay on existing trips. They can be restored from the archived view.
 14. **Delete trip.** Deleting asks for confirmation that names the trip, then sets `deletedAt` on the trip and on all its bags, trip items, occasions and trip tasks, so nothing is erased. The trip disappears from every list.
 15. **Flying switch and bags.** When Edit trip turns flying on, offer to add a Cabin bag of kind `cabin` and a Suitcase of kind `hold`, adding only the kinds the trip does not already have. When Edit trip turns flying off, offer to remove the trip's `cabin` and `hold` bags that have no items in them. Bags with items are never removed. The user can decline either offer. The offer is made after the trip is saved, so it reflects any items that saving added or removed.
+16. **Delete occasion.** Deleting asks for confirmation that names the occasion, then sets `deletedAt` on the occasion and on all its occasion items, so nothing is erased. The occasion and its items disappear from every list. Occasion items that were already removed keep their original `deletedAt`.
 
 ## Bags and cabin warning
 
@@ -110,7 +111,7 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 - **Edit trip.** Applies rule 4 and reports how many items and tasks were added and removed. Changing the dates does not move occasions. Saving never changes bags by itself. When the flying switch has changed, an offer about bags follows the save (rule 15).
 - **Duplicate.** Asks for a name (default: the old name with "(copy)"), a start date (default: today) and an end date. Changing the start date moves the end date with it so the trip keeps its length. The copy opens when saved.
 - **Delete.** Records that were already deleted, such as items the user removed earlier, keep their original `deletedAt`. A deleted trip cannot be restored from the app yet.
-- **Trip screen.** The Packing and Bags tabs are fully built in phase 4 (see "Packing and Bags in phase 4" below). The Tasks tab is still a read-only list until phase 6, and the Occasions tab is a placeholder until phase 5.
+- **Trip screen.** The Packing and Bags tabs are fully built in phase 4 (see "Packing and Bags in phase 4" below). The Occasions tab is built in phase 5 (see "Occasions in phase 5" below). The Tasks tab is still a read-only list until phase 6.
 - **Staying put.** Switching to another tab and back returns to the same place in Trips.
 
 ## Packing and Bags in phase 4
@@ -120,14 +121,26 @@ Where the sections above are silent, phase 4 builds this.
 - **Views.** Category view groups in category order (master item order inside, one-offs last), then a Pack last group. Bag view shows Unassigned first, then each bag in its order. A line whose bag is missing or deleted counts as unassigned. In bag view every group, Unassigned included, puts its pack-last lines at the bottom under a Pack last divider. A group with no lines is not shown.
 - **Ticking.** Tapping a line's circle ticks or unticks it and marks it touched (rule 3). Unticking never clears touched. With hide-ticked on, a ticked line stays visible for 4 seconds so a mis-tap can be undone.
 - **Counts.** The overall count (in the trip header) and every group count are ticked lines over all lines. They ignore hide-ticked, search and filters. A group stays on screen, with its count, while any of its lines matches the search and filters, even when its ticked lines are hidden.
-- **Search and filters.** Search matches the line name, by the same rules as the Masterfile. The category filter uses the line's own category. The tag filter uses the linked master item's current tags, since trip items do not copy tags, so a one-off that was never saved to the masterfile matches no tag. To buy shows lines with to buy set. Everything combines.
+- **Search and filters.** Search matches the line name, by the same rules as the Masterfile. For an occasion item it also matches the description and the occasion name. The category filter uses the line's own category. The tag filter uses the linked master item's current tags, since trip items do not copy tags, so a one-off that was never saved to the masterfile matches no tag. To buy shows lines with to buy set. Everything combines.
 - **Cabin warning.** On a flying trip, a line with `keepInCabin` in a `hold` bag shows a warning in both views. In bag view the hold bag also shows how many such lines it holds, counting every line, ticked and hidden ones included.
 - **Controls.** The view toggle, the hide-ticked switch, the To buy filter and the Add to trip button are always showing. Search and the category and tag filters sit behind a Search & filter button, which is tinted while any of them is set, so the checklist starts high on the screen.
 - **Remembered view.** The view, the hide-ticked toggle, search, filters and whether the search panel is open are remembered per trip until the app is closed.
 - **Trip item sheet.** Opened by tapping a line. Quantity is a whole number from 1 to 999. Bag is any of the trip's bags, or Unassigned. Saving marks the line touched only if something changed. Remove from trip follows rule 5 and asks for no confirmation, because Add to trip brings it back. Save to masterfile is offered only on one-off lines (rule 12): the item editor opens with the line's name and category, and once saved the line is linked to the new master item and takes its name, category, pack last and keep in cabin.
-- **Add to trip.** A full screen opened from the Packing tab. It lists live, non-archived master items with no live generic line on the trip, including default-off items and items removed earlier (marked "Removed earlier"), grouped by category, with search and multi-select. A removed item added back is the same trip line returned: `deletedAt` and `removedByUser` are cleared and nothing else on it changes. A one-off has a name (up to 60 characters) and a category, quantity 1 and no flags. Every line added here is touched (rule 3).
+- **Add to trip.** A full screen opened from the Packing tab. It lists live, non-archived master items with no live generic line on the trip, including default-off items and items removed earlier (marked "Removed earlier"), grouped by category, with search and multi-select. A removed item added back is the same trip line returned (rule 5): `deletedAt`, `removedByUser` and the packed tick are cleared, and everything else on it, including quantity, note, bag and to-buy flag, is kept. Only generic lines are listed and returned here. Occasion items are made and re-made from their occasion. A one-off has a name (up to 60 characters) and a category, quantity 1 and no flags. Every line added here is touched (rule 3).
 - **Bags tab.** Each bag shows its name, kind, item count and, where relevant, a cabin warning count. Tapping a bag opens a sheet to rename it, change its kind or delete it. Add bag opens the same sheet. Names are 1 to 40 characters and need not be unique. On me can be renamed and given another kind, never deleted. An empty bag is deleted at once. A bag with items asks first, then its items become unassigned (their bag changes, so rule 3 marks them touched). New bags go at the end.
 - **Flying offer.** After Edit trip saves with the flying switch changed, if the offer is not empty, a sheet asks. Adding creates "Cabin bag" (`cabin`) and "Suitcase" (`hold`), only the kinds missing. Removing deletes empty `cabin` and `hold` bags, never On me. Closing the sheet counts as declining.
+
+## Occasions in phase 5
+
+Where the sections above are silent, phase 5 builds this.
+
+- **Occasions tab.** An Add occasion button, then the trip's occasions in date order, then time order (an occasion with no time follows the timed ones on the same date), then name. Each shows its name, date, time if set, note and its items, with Edit and Add item buttons.
+- **Occasion form.** A sheet. The name is required, up to 60 characters. The date is required and starts at the trip's start date. The time is optional (`HH:MM`). The note is optional. An occasion's date need not fall within the trip's dates. Delete is in the edit sheet and follows rule 16: it asks first, naming the occasion and saying how many items go with it.
+- **Adding an occasion item (rule 7).** Add item opens a full screen listing every live, non-archived master item grouped by category, with search. Tapping one asks for a description, then adds it. A one-off button asks for a name, a category and a description. The description is optional. After adding you stay on the screen to add more.
+- **What an occasion item is.** Always a new line with `occasionId` and `occasionDescription` set, quantity 1 and no bag. It is added by hand, so it starts touched (rule 3). From a master item it copies name, category, pack last and keep in cabin (rule 2). It is added even when the trip already has a generic line for the same master item, and it never changes that line or its quantity. Rule 4 never adds or removes occasion items.
+- **Occasion item sheet.** Tapping an occasion item, on its occasion or on the Packing tab, opens the trip item sheet. For an occasion item it also shows the occasion label and lets you edit the description. Changing the description does not mark the line touched (rule 3). Removing follows rule 5. Save to masterfile works on one-off occasion items too (rule 12).
+- **Packing tab.** An occasion item is an ordinary line for ticking, counts, hide-ticked, filters and the cabin warning. It sits in its own category in category view and in its own bag in bag view. It shows its description under its name and a label of occasion name and date, in both views. Within a category it follows the generic lines of the same master item, then goes by occasion date and time, then description.
+- **Duplicate.** Occasion items are copied with their occasion (rule 8).
 
 ## Masterfile and tag behaviour
 
@@ -206,7 +219,7 @@ Build one phase per session. Stop at the end of the phase, commit, and describe 
 | 4 | Packing tab with both views, ticking, hide toggle, counts, pack-last group, item sheet, Add to trip, to-buy filter, cabin warnings, Bags tab | Pack a test trip from start to finish |
 | 5 | Occasions tab and occasion items with labels | Add a wedding and find its items in both views |
 | 6 | Task library and trip tasks driven by tags and switches | Turn flying off and on and watch the tasks |
-| 7 | Export, full import screen, update banner | Export, delete the app, reinstall and restore |
+| 7 | Export, full import screen, update banner, a version label in Settings, so an update can be confirmed at a glance | Export, delete the app, reinstall and restore |
 | 8 | Touch targets, empty states, error messages, final pass | Use it for a real trip |
 
 ## Out of scope
@@ -215,4 +228,4 @@ Sharing, other travellers, weight tracking, photos, return-trip mode, usage summ
 
 ## Backlog
 
-Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating, bulk edit of flags (default on, pack last, keep in cabin) in select mode, adding, renaming and archiving categories on the phone, recently deleted trips with a restore action.
+Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating, bulk edit of flags (default on, pack last, keep in cabin) in select mode, adding, renaming and archiving categories on the phone, recently deleted trips with a restore action, screen tests with a DOM test setup.

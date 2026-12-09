@@ -4,6 +4,7 @@ import { replaceAllData } from '../backup/importBackup';
 import { BaggageControlDB } from '../db/db';
 import type { Trip } from '../db/types';
 import { addableMasterItems } from '../rules/addToTrip';
+import { packedCount } from '../rules/progress';
 import type { RuleContext } from '../rules/context';
 import { fixtureRecords, LATER, NOW } from '../test/fixture';
 import { emptyTripDraft, type TripDraft } from './draft';
@@ -216,6 +217,24 @@ describe('removing a line and adding it back (rule 5)', () => {
       updatedAt: '2027-04-01T00:00:00.000Z',
     });
     expect(await liveNames(trip.id)).toContain('Swimsuit');
+  });
+
+  it('rule 5: a ticked line that is removed and added back returns unticked, with quantity and note kept, and the trip count agrees', async () => {
+    await freshDb();
+    const trip = await tripWith(beach);
+    const line = await byName(trip.id, 'Swimsuit');
+    await saveItemDetails(db, line.id, { quantity: 2, bagId: null, toBuy: true, note: 'Red' }, LATER);
+    await setItemPacked(db, line.id, true, LATER);
+    const liveLines = async () => (await itemsOf(trip.id)).filter((i) => i.deletedAt === null);
+    const total = (await liveLines()).length;
+    expect(packedCount(await liveLines())).toEqual({ packed: 1, total });
+
+    await removeItemFromTrip(db, line.id, LATER);
+    expect(packedCount(await liveLines())).toEqual({ packed: 0, total: total - 1 });
+
+    await addItemsToTrip(db, trip.id, { masterIds: [line.masterItemId!] }, ids('add', '2027-04-01T00:00:00.000Z'));
+    expect(await db.tripItems.get(line.id)).toMatchObject({ packed: false, deletedAt: null, removedByUser: false, quantity: 2, note: 'Red', toBuy: true, touched: true });
+    expect(packedCount(await liveLines())).toEqual({ packed: 0, total }); // back in the total, and needs packing again
   });
 
   it('the returned line is touched, so turning its tag off afterwards keeps it', async () => {
