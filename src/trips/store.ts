@@ -53,7 +53,8 @@ export interface EditedTrip {
 
 /**
  * Edit trip: saves the form and applies rule 4. Changing the dates does not
- * move occasions, and bags are never changed.
+ * move occasions. Bags are not changed here: when the flying switch changes,
+ * the screen then makes the offer in rule 15 (see offerAfterSave in bagStore.ts).
  */
 export async function editTrip(db: BaggageControlDB, tripId: string, draft: TripDraft, ctx: RuleContext): Promise<EditedTrip> {
   const problem = validateTripDraft(draft);

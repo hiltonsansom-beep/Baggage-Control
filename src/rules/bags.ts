@@ -4,8 +4,9 @@ import type { RuleContext } from './context';
 
 /**
  * Always On me (kind other, isOnMe). When flying, also Cabin bag (cabin) and
- * Suitcase (hold). When not flying, also Bag (other). Switches changed later
- * do not change bags (rule 4), so this is only used when a trip is created.
+ * Suitcase (hold). When not flying, also Bag (other). Saving a changed trip
+ * never changes bags by itself (rule 4): the flying switch offers to add or
+ * remove them instead (rule 15), so this is only used when a trip is created.
  */
 export function starterBags(tripId: string, flying: boolean, ctx: RuleContext): Bag[] {
   const make = (name: string, kind: Bag['kind'], isOnMe: boolean, order: number): Bag => ({

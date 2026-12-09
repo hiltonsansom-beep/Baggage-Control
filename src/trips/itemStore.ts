@@ -1,0 +1,134 @@
+// Database operations for a trip's lines: ticking, the item sheet, removing,
+// Add to trip and saving a one-off to the masterfile. Each is one transaction.
+// The decisions are made by the rule functions in src/rules; this file reads
+// the records they need and writes the result.
+import type { BaggageControlDB } from '../db/db';
+import type { MasterItem, TripItem } from '../db/types';
+import { createMasterItem, validateDraft, type ItemDraft } from '../masterfile/edit';
+import { addMasterItemsToTrip, linkToMasterItem, oneOffTripItem, validateOneOff } from '../rules/addToTrip';
+import { isLive, type RuleContext } from '../rules/context';
+import { MAX_QUANTITY, QUANTITY_MESSAGE, type ItemDetails } from '../rules/itemDetails';
+import { updateTripItem } from '../rules/touched';
+
+async function liveLine(db: BaggageControlDB, itemId: string): Promise<TripItem> {
+  const item = await db.tripItems.get(itemId);
+  if (!item || !isLive(item)) throw new Error('This line is no longer on the trip.');
+  return item;
+}
+
+/** Ticks or unticks a line. Ticking marks it touched (rule 3). Unticking never clears touched. */
+export async function setItemPacked(db: BaggageControlDB, itemId: string, packed: boolean, now: string): Promise<void> {
+  await db.transaction('rw', db.tripItems, async () => {
+    const item = await liveLine(db, itemId);
+    const next = updateTripItem(item, { packed }, now);
+    if (next !== item) await db.tripItems.put(next);
+  });
+}
+
+/** Saves the item sheet. The line becomes touched only if quantity, bag, to buy or note really changed (rule 3). */
+export async function saveItemDetails(
+  db: BaggageControlDB,
+  itemId: string,
+  details: ItemDetails,
+  now: string,
+): Promise<TripItem> {
+  if (!Number.isInteger(details.quantity) || details.quantity < 1 || details.quantity > MAX_QUANTITY) {
+    throw new Error(QUANTITY_MESSAGE);
+  }
+  return db.transaction('rw', [db.tripItems, db.bags], async () => {
+    const item = await liveLine(db, itemId);
+    if (details.bagId !== null && details.bagId !== item.bagId) {
+      const bag = await db.bags.get(details.bagId);
+      if (!bag || !isLive(bag) || bag.tripId !== item.tripId) throw new Error('That bag is no longer on this trip.');
+    }
+    const next = updateTripItem(
+      item,
+      { quantity: details.quantity, bagId: details.bagId, toBuy: details.toBuy, note: details.note.trim() },
+      now,
+    );
+    if (next !== item) await db.tripItems.put(next);
+    return next;
+  });
+}
+
+/** Rule 5: sets deletedAt and removedByUser. Add to trip can bring the line back. */
+export async function removeItemFromTrip(db: BaggageControlDB, itemId: string, now: string): Promise<void> {
+  await db.transaction('rw', db.tripItems, async () => {
+    const item = await liveLine(db, itemId);
+    await db.tripItems.put({ ...item, deletedAt: now, removedByUser: true, updatedAt: now });
+  });
+}
+
+export interface OneOffInput {
+  name: string;
+  categoryId: string;
+}
+
+export interface AddToTripInput {
+  masterIds: readonly string[];
+  oneOffs?: readonly OneOffInput[];
+}
+
+export interface AddedCounts {
+  /** New lines made from master items. */
+  added: number;
+  /** Lines removed earlier that came back. */
+  revived: number;
+  oneOffs: number;
+}
+
+/**
+ * Add to trip: the chosen master items and any one-off lines, all touched from
+ * the moment they are added (rule 3). Items removed earlier come back as the
+ * same line (rule 5).
+ */
+export async function addItemsToTrip(
+  db: BaggageControlDB,
+  tripId: string,
+  input: AddToTripInput,
+  ctx: RuleContext,
+): Promise<AddedCounts> {
+  return db.transaction('rw', [db.trips, db.tripItems, db.masterItems, db.categories], async () => {
+    const trip = await db.trips.get(tripId);
+    if (!trip || !isLive(trip)) throw new Error('This trip no longer exists.');
+    const [masterItems, tripItems, categories] = await Promise.all([
+      db.masterItems.toArray(),
+      db.tripItems.where('tripId').equals(tripId).toArray(),
+      db.categories.toArray(),
+    ]);
+    const categoryIds = categories.filter(isLive).map((c) => c.id);
+    const oneOffInputs = input.oneOffs ?? [];
+    for (const oneOff of oneOffInputs) {
+      const problem = validateOneOff(oneOff.name, oneOff.categoryId, categoryIds);
+      if (problem) throw new Error(problem);
+    }
+    const { added, revived } = addMasterItemsToTrip({ tripId, masterIds: input.masterIds, masterItems, tripItems, ctx });
+    const oneOffs = oneOffInputs.map((o) => oneOffTripItem(tripId, o.name, o.categoryId, ctx));
+    await db.tripItems.bulkAdd([...added, ...oneOffs]);
+    await db.tripItems.bulkPut(revived);
+    return { added: added.length, revived: revived.length, oneOffs: oneOffs.length };
+  });
+}
+
+/**
+ * Rule 12: saves a one-off line as a new master item with the category, tags
+ * and flags the user picked, then links the line to it.
+ */
+export async function saveOneOffToMasterfile(
+  db: BaggageControlDB,
+  itemId: string,
+  draft: ItemDraft,
+  ctx: RuleContext,
+): Promise<MasterItem> {
+  return db.transaction('rw', [db.tripItems, db.masterItems, db.categories], async () => {
+    const item = await liveLine(db, itemId);
+    if (item.masterItemId !== null) throw new Error('This line is already linked to the masterfile.');
+    const categories = (await db.categories.toArray()).filter(isLive);
+    const problem = validateDraft(draft, categories.map((c) => c.id));
+    if (problem) throw new Error(problem);
+    const master = createMasterItem(draft, await db.masterItems.toArray(), ctx);
+    await db.masterItems.add(master);
+    await db.tripItems.put(linkToMasterItem(item, master, ctx.now));
+    return master;
+  });
+}

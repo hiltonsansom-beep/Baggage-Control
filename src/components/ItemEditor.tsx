@@ -10,6 +10,9 @@ export function ItemEditor({
   categories,
   tags,
   defaultCategoryId,
+  initialDraft,
+  title,
+  submitLabel,
   onSave,
   onArchive,
   onClose,
@@ -20,11 +23,19 @@ export function ItemEditor({
   /** Tags the user can pick (active ones). */
   tags: readonly Tag[];
   defaultCategoryId: string;
+  /** Starting values when adding, for example the name of a one-off being saved to the masterfile. */
+  initialDraft?: ItemDraft;
+  /** Defaults to "Edit item" or "Add item". */
+  title?: string;
+  /** Defaults to "Save changes" or "Add item". */
+  submitLabel?: string;
   onSave: (draft: ItemDraft) => Promise<void>;
   onArchive?: () => Promise<void>;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<ItemDraft>(() => (item ? draftFromItem(item) : emptyDraft(defaultCategoryId)));
+  const [draft, setDraft] = useState<ItemDraft>(() =>
+    item ? draftFromItem(item) : (initialDraft ?? emptyDraft(defaultCategoryId)),
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -56,7 +67,7 @@ export function ItemEditor({
   }
 
   return (
-    <Sheet title={item ? 'Edit item' : 'Add item'} onClose={onClose}>
+    <Sheet title={title ?? (item ? 'Edit item' : 'Add item')} onClose={onClose}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -138,7 +149,7 @@ export function ItemEditor({
         )}
 
         <button type="submit" className="button primary" disabled={busy}>
-          {item ? 'Save changes' : 'Add item'}
+          {submitLabel ?? (item ? 'Save changes' : 'Add item')}
         </button>
         <button type="button" className="button secondary" onClick={onClose} disabled={busy}>
           Cancel
