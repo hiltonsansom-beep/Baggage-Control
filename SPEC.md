@@ -1,0 +1,137 @@
+# Baggage Control specification
+
+Baggage Control is a personal holiday packing app for one person on an iPhone. It runs as a web app saved to the home screen, stores all data on the phone, and works offline.
+
+## App name
+
+- The app is called Baggage Control. Use this name in the page title, the manifest `name` and `short_name`, and the header of the Trips screen.
+- The repository is called `baggage-control`.
+- Check in phase 0 how the name appears under the home-screen icon, since iPhone may shorten long names.
+
+This file is the source of truth for every build session. Update it when a decision changes.
+
+## Platform and stack
+
+- React with TypeScript, built with Vite
+- Dexie over IndexedDB for storage
+- vite-plugin-pwa for the manifest, home-screen icon and offline files
+- Vitest for tests of the rule logic
+- Hosted on GitHub Pages from a public repository, deployed with GitHub Actions
+
+## Privacy rule
+
+The repository and the published app must contain no personal data. The built app ships with an empty database. Personal items are loaded on the phone by importing `seed.json` through the app's import screen. `seed.json` stays out of the repository and is listed in `.gitignore`.
+
+## Navigation
+
+A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
+
+## Screens
+
+| Screen | Contents |
+|---|---|
+| Trips | Upcoming trips sorted by start date, each with a packed-of-total count. Past trips below, newest first, with no count. A new trip button |
+| New trip | Name, destination, start date, end date, flying switch, crossing borders switch, activity tags. Saving creates the trip, the starter bags, the auto-filled items and the auto-filled tasks |
+| Trip header | Name, dates, nights, overall packed count, edit action, duplicate action |
+| Packing tab | The checklist. Category view or bag view. Hide-ticked toggle. Search box. Filters for category, tag and to buy. Counts per group |
+| Bags tab | List of bags with name and kind. Add, rename, change kind, delete. On me is built in and cannot be deleted |
+| Occasions tab | Occasions in date order. Each shows name, date, optional time, note and its items. Add, edit, delete |
+| Tasks tab | The trip's tasks with ticks. Add a one-off task, remove a task |
+| Trip item sheet | Quantity, bag, to buy, note, remove from trip, save to masterfile (for one-offs) |
+| Add to trip | Masterfile items not on the trip, grouped by category, with search and multi-select. Includes default-off items and items removed earlier. Also a one-off item with name and category |
+| Masterfile | All active items grouped by category, with search and filters for category and tag. Add and edit items. Archive items. Select mode for bulk edit. Archived view with restore |
+| Task library | Task templates with their tags. Add, edit, archive |
+| Settings | Manage activity tags. Export. Import. Storage persistence status |
+
+## Records
+
+Every record has `id` (permanent UUID), `createdAt`, `updatedAt` and `deletedAt` (empty unless deleted). Nothing is erased outright. Lists ignore records with `deletedAt` set.
+
+| Record | Fields |
+|---|---|
+| Category | name, order |
+| Tag | name, kind (`activity` or `system`), archived |
+| MasterItem | name, categoryId, order, tagIds, defaultOn, packLast, keepInCabin, archived |
+| TaskTemplate | name, tagIds, order, archived |
+| Trip | name, destination, startDate, endDate, flying, crossingBorders, activeTagIds |
+| Bag | tripId, name, kind (`cabin`, `hold` or `other`), isOnMe, order |
+| TripItem | tripId, masterItemId (empty for one-offs), name, categoryId, quantity, bagId, packed, toBuy, note, packLast, keepInCabin, occasionId, occasionDescription, touched, removedByUser |
+| Occasion | tripId, name, date, time, note |
+| TripTask | tripId, templateId (empty for one-offs), name, done, order, touched, removedByUser |
+
+Nights and whether a trip is upcoming are worked out from the dates and never stored. A trip is upcoming while its end date is today or later. Nights equal the number of days between start and end date.
+
+## System tags
+
+Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's flying switch is on. `tag-borders` is active when the crossing borders switch is on. Activity tags are chosen by the user on each trip. When matching, a trip's active tags are its chosen activity tags plus any active system tags.
+
+## Rules
+
+1. **Auto-fill on a new trip.** A master item joins the trip if it is not archived, `defaultOn` is true, and it either has no tags or shares at least one tag with the trip's active tags. Task templates follow the same rule without the `defaultOn` check.
+2. **Snapshot.** A trip item copies name, categoryId, packLast and keepInCabin from its master item when created. Later masterfile edits do not change existing trip items.
+3. **Touched.** A trip item becomes touched when it is ticked, or when its quantity, bag, note or to-buy flag is changed. A trip task becomes touched when it is ticked or renamed.
+4. **Changing a trip after creation.** When a tag or switch is turned on, matching master items and task templates are added unless they are already on the trip or were removed by the user. When one is turned off, matching items and tasks are removed if they are untouched and no longer match any active tag. Touched ones stay. Switches do not change bags.
+5. **Removing from a trip.** Sets `deletedAt` and `removedByUser`. The item can be added back through Add to trip, which clears both.
+6. **Quantity.** Defaults to 1. Ticking is one tick per line whatever the quantity.
+7. **Occasion items.** Created from the occasion screen. The user picks a master item as the type, or enters a one-off name and category, then adds a free-text description such as colour and brand. Each one is its own trip item with `occasionId` set and is never counted within a generic quantity. It shows in its normal category with a label of occasion name and date in both views.
+8. **Duplicate.** Creates a new trip copying settings, bags, items, quantities, allocations, notes, occasions and tasks. Clears every tick and every to-buy flag, and resets touched. The user sets new dates, and occasion dates move by the same number of days as the start date. Items whose master item is now archived are left out. Changing a trip's dates later does not move occasions.
+9. **Progress.** Packed count equals ticked lines over all lines on the trip. Tasks are not counted. Counts always show full totals, also when ticked items are hidden.
+10. **Pack last.** In category view, pack-last items sit in their own group at the end of the list. In bag view, they sit at the bottom of their bag under a Pack last divider.
+11. **Unassigned.** In bag view, items with no bag sit in an Unassigned group at the top.
+12. **Save to masterfile.** A one-off trip item can be saved as a new master item. The user picks category, tags and flags. The trip item is then linked to it.
+13. **Archive.** Archived master items disappear from the masterfile, auto-fill and Add to trip, but stay on existing trips. They can be restored from the archived view.
+
+## Bags and cabin warning
+
+- New trip starter bags. Always On me (kind `other`, `isOnMe` true). When flying, also Cabin bag (`cabin`) and Suitcase (`hold`). When not flying, also Bag (`other`).
+- On a flying trip, a trip item with `keepInCabin` true placed in a `hold` bag shows a warning on the item. In bag view, that bag shows a warning count.
+- Bags that are also packed items, such as Day bag, stay ordinary items.
+
+## Packing tab behaviour
+
+- The view toggle switches between category and bag grouping. Both share the same tick state.
+- The hide-ticked toggle hides ticked lines in both views. A ticked line stays visible for a moment after ticking so a mis-tap can be undone.
+- Filters combine with search. The to-buy filter shows only lines with to buy set.
+- Category order follows the Category records. Items within a category follow master item order, with one-offs at the end in alphabetical order.
+
+## Storage, offline and updates
+
+- On launch, call `navigator.storage.persist()` and show the result in Settings.
+- All app files are cached for offline use after the first visit.
+- When a new version is available, show a small banner offering to reload. Never reload without the user tapping it.
+
+## Export and import
+
+- Export writes every record, including deleted ones, to one JSON file named `baggage-control-backup-YYYY-MM-DD.json`. Use the Web Share API with a file where supported, so iPhone offers Save to Files. Fall back to a download.
+- The file format matches `seed.json`, with `format` set to `packing-app-backup` and a `version` number.
+- Import reads a file chosen by the user, checks the format and version, shows the record counts, and asks for confirmation before replacing all data on the phone.
+- Missing `createdAt`, `updatedAt` or `deletedAt` fields are filled on import. Missing IDs in records that reference each other are an error.
+- When the database is empty on first launch, the Masterfile tab shows an import prompt.
+
+## Look
+
+One fixed light theme with a standard text size. Touch targets at least 44 by 44 points. Mobile layout only.
+
+## Phases
+
+Build one phase per session. Stop at the end of the phase, commit, and describe how to test it on an iPhone.
+
+| Phase | Scope | iPhone check |
+|---|---|---|
+| 0 | Project setup, offline support, manifest and icon with the Baggage Control name, GitHub Actions deploy to Pages, `.gitignore` including `seed.json` | The app installs to the home screen and opens in flight mode |
+| 1 | Records and Dexie schema with sync fields, persistence request, import of `seed.json`, rule functions with tests for auto-fill, touched, trip changes, duplicate and counts | Import the seed and see 108 items survive closing the app |
+| 2 | Masterfile screen, search and filters, edit, archive and restore, bulk edit of tags and category, tag management | Add, edit and archive an item |
+| 3 | Trips list with progress, new trip with auto-fill and starter bags, trip edit with automatic updates, duplicate | Create a ski trip and a beach trip and compare them |
+| 4 | Packing tab with both views, ticking, hide toggle, counts, pack-last group, item sheet, Add to trip, to-buy filter, cabin warnings, Bags tab | Pack a test trip from start to finish |
+| 5 | Occasions tab and occasion items with labels | Add a wedding and find its items in both views |
+| 6 | Task library and trip tasks driven by tags and switches | Turn flying off and on and watch the tasks |
+| 7 | Export, full import screen, update banner | Export, delete the app, reinstall and restore |
+| 8 | Touch targets, empty states, error messages, final pass | Use it for a real trip |
+
+## Out of scope
+
+Sharing, other travellers, weight tracking, photos, return-trip mode, usage summary, purchase prices, due dates on tasks, dark mode.
+
+## Backlog
+
+Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating.
