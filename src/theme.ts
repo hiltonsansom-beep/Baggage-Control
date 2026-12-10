@@ -54,11 +54,19 @@ export const theme = {
   shadow: {
     card: '0 1px 2px rgba(48, 53, 45, 0.05), 0 4px 16px rgba(48, 53, 45, 0.04)',
   },
+  border: {
+    hairline: '1px', // dividers and card outlines
+    strong: '2px', // focus rings and selection circles
+  },
+  focusOffset: '2px', // the gap between a control and its focus ring
+  sheetMaxHeight: '90vh', // for browsers without dynamic viewport units
+  sheetMaxHeightDynamic: '90dvh', // follows the iPhone's address bar, so a sheet is never taller than the screen
+  letterSpacingHeading: '-0.02em',
   touchTarget: '44px',
 } as const;
 
 export function applyTheme(root: HTMLElement = document.documentElement): void {
-  const { color, font, radius, space, shadow, touchTarget } = theme;
+  const { color, font, radius, space, shadow, border, focusOffset, sheetMaxHeight, sheetMaxHeightDynamic, letterSpacingHeading, touchTarget } = theme;
   const vars: Record<string, string> = {
     '--color-background': color.background,
     '--color-surface': color.surface,
@@ -87,6 +95,12 @@ export function applyTheme(root: HTMLElement = document.documentElement): void {
     '--space-l': space.l,
     '--space-xl': space.xl,
     '--shadow-card': shadow.card,
+    '--border-hairline': border.hairline,
+    '--border-strong': border.strong,
+    '--focus-offset': focusOffset,
+    '--sheet-max-height': sheetMaxHeight,
+    '--sheet-max-height-dynamic': sheetMaxHeightDynamic,
+    '--letter-spacing-heading': letterSpacingHeading,
     '--touch-target': touchTarget,
   };
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);

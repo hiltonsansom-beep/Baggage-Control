@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { Category, MasterItem, Tag } from '../db/types';
 import { draftFromItem, emptyDraft, validateDraft, type ItemDraft } from '../masterfile/edit';
+import { saveFailureMessage } from '../storage/errors';
 import { Sheet } from './Sheet';
 
 export function ItemEditor({
@@ -52,7 +53,7 @@ export function ItemEditor({
     try {
       await action();
     } catch (e) {
-      setError(`That did not save: ${String(e)}`);
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

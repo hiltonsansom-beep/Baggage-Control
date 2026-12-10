@@ -8,6 +8,7 @@ import { db } from '../db/db';
 import type { Bag, Trip, TripItem } from '../db/types';
 import { hasCabinWarning } from '../rules/cabin';
 import { MAX_QUANTITY, parseQuantity, QUANTITY_MESSAGE } from '../rules/itemDetails';
+import { saveFailureMessage } from '../storage/errors';
 import { removeItemFromTrip, saveItemDetails } from '../trips/itemStore';
 import { Sheet } from './Sheet';
 
@@ -59,7 +60,7 @@ export function TripItemSheet({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

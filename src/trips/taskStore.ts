@@ -13,7 +13,7 @@ import {
   validateTemplateDraft,
   type TaskTemplateDraft,
 } from '../rules/taskTemplates';
-import { addTemplatesToTrip, oneOffTask, removeTask } from '../rules/tripTasks';
+import { addTemplatesToTrip, oneOffTask, removeTask, restoreOneOffTasks } from '../rules/tripTasks';
 import { updateTripTask } from '../rules/touched';
 
 // ---- Task library ----
@@ -100,7 +100,7 @@ export async function renameTask(db: BaggageControlDB, taskId: string, name: str
   });
 }
 
-/** Sets deletedAt and removedByUser. Add task can bring a template's task back. */
+/** Sets deletedAt and removedByUser. Add task can bring any removed task back (rule 19). */
 export async function removeTaskFromTrip(db: BaggageControlDB, taskId: string, now: string): Promise<TripTask> {
   return db.transaction('rw', db.tripTasks, async () => {
     const task = await liveTask(db, taskId);
@@ -114,12 +114,14 @@ export interface AddTasksInput {
   templateIds: readonly string[];
   /** Names of one-off tasks. */
   oneOffs?: readonly string[];
+  /** Removed one-off tasks to bring back (rule 19), by task ID. */
+  taskIds?: readonly string[];
 }
 
 export interface AddedTaskCounts {
   /** New tasks made from templates. */
   added: number;
-  /** Tasks removed earlier that came back. */
+  /** Tasks removed earlier that came back, library tasks and one-off tasks (rule 19). */
   revived: number;
   oneOffs: number;
 }
@@ -127,7 +129,9 @@ export interface AddedTaskCounts {
 /**
  * Add task: the chosen templates and any one-off tasks, all touched from the
  * moment they are added (rule 18) and with addedByHand set (SPEC.md, Records).
- * A task removed earlier comes back as the same task.
+ * A task removed earlier comes back as the same task (rule 19): a library task
+ * by template ID, a one-off task by task ID. It is one transaction, so a
+ * failure writes nothing.
  */
 export async function addTasksToTrip(
   db: BaggageControlDB,
@@ -148,11 +152,12 @@ export async function addTasksToTrip(
       db.tripTasks.where('tripId').equals(tripId).toArray(),
     ]);
     const { added, revived } = addTemplatesToTrip({ tripId, templateIds: input.templateIds, templates, tripTasks, ctx });
+    const restored = restoreOneOffTasks({ tripId, taskIds: input.taskIds ?? [], tripTasks, ctx });
     // Each one-off goes after the tasks already there, including the ones just made.
     const oneOffs: TripTask[] = [];
     for (const name of oneOffNames) oneOffs.push(oneOffTask(tripId, name, [...tripTasks, ...added, ...oneOffs], ctx));
     await db.tripTasks.bulkAdd([...added, ...oneOffs]);
-    await db.tripTasks.bulkPut(revived);
-    return { added: added.length, revived: revived.length, oneOffs: oneOffs.length };
+    await db.tripTasks.bulkPut([...revived, ...restored]);
+    return { added: added.length, revived: revived.length + restored.length, oneOffs: oneOffs.length };
   });
 }

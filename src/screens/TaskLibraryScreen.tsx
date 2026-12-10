@@ -10,6 +10,7 @@ import type { TaskTemplate } from '../db/types';
 import { selectableTags } from '../masterfile/tagManagement';
 import { liveContext } from '../rules/context';
 import { activeTemplates, archivedTemplates, type TaskTemplateDraft } from '../rules/taskTemplates';
+import { saveFailureMessage } from '../storage/errors';
 import { plural } from '../trips/format';
 import { addTaskTemplate, archiveTaskTemplate, restoreTaskTemplate, saveTaskTemplate } from '../trips/taskStore';
 
@@ -61,7 +62,7 @@ export function TaskLibraryScreen() {
       await restoreTaskTemplate(db, template.id, new Date().toISOString());
       setMessage({ text: `Restored “${template.name}”.`, problem: false });
     } catch (e) {
-      setMessage({ text: e instanceof Error ? e.message : String(e), problem: true });
+      setMessage({ text: saveFailureMessage(e), problem: true });
     }
   }
 

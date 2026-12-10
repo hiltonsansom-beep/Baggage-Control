@@ -9,11 +9,13 @@ import {
   exportMessage,
   readAllData,
   recordTotal,
-  saveFile,
+  saveAndRecord,
   type SaveResult,
   type SaveTarget,
 } from '../backup/exportBackup';
+import { browserDateStore } from '../backup/lastExported';
 import { db } from '../db/db';
+import { exportFailureMessage } from '../storage/errors';
 
 function downloadFile(file: File): void {
   const url = URL.createObjectURL(file);
@@ -40,7 +42,10 @@ export function ExportBackup({
   onFinished,
 }: {
   label?: string;
-  /** Called once the file has been shared, downloaded or the share sheet closed. */
+  /**
+   * Called once the file has been shared, downloaded or the share sheet closed.
+   * By then the date of a successful export has been recorded (see saveAndRecord).
+   */
   onFinished?: (result: SaveResult) => void;
 }) {
   const data = useLiveQuery(() => readAllData(db), []);
@@ -54,18 +59,18 @@ export function ExportBackup({
     try {
       file = backupFile(data);
     } catch (error) {
-      setMessage({ text: `The export did not complete. (${String(error)})`, problem: true });
+      setMessage({ text: exportFailureMessage(error), problem: true });
       return;
     }
     setBusy(true);
     // No await before this call: it opens the share sheet straight from the tap.
-    saveFile(file, browserSaveTarget())
+    saveAndRecord(file, browserSaveTarget(), browserDateStore())
       .then((result) => {
         setMessage({ text: exportMessage(result, file.name, recordTotal(data)), problem: false });
         onFinished?.(result);
       })
       .catch((error: unknown) => {
-        setMessage({ text: `The export did not complete. (${String(error)})`, problem: true });
+        setMessage({ text: exportFailureMessage(error), problem: true });
       })
       .finally(() => setBusy(false));
   }

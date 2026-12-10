@@ -11,6 +11,7 @@ import { MAX_NAME_LENGTH } from '../masterfile/edit';
 import { activeItems, filterItems, groupByCategory, NO_FILTER } from '../masterfile/filter';
 import { validateOneOff } from '../rules/addToTrip';
 import { isLive, liveContext } from '../rules/context';
+import { saveFailureMessage } from '../storage/errors';
 import { formatOccasionLabel } from '../trips/format';
 import { addOccasionItem, type OccasionItemInput } from '../trips/occasionStore';
 import type { TripsRoute } from './tripsRoute';
@@ -148,7 +149,7 @@ function OccasionItemSheet({
       const item = await addOccasionItem(db, occasion.id, input, liveContext());
       onAdded(`Added “${item.name}${item.occasionDescription ? ` (${item.occasionDescription})` : ''}” to ${occasion.name}.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

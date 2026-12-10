@@ -1,6 +1,7 @@
-// Add to trip (SPEC.md, Screens) with rules 3, 5 and 12: master items not on
-// the trip, one-off lines, and saving a one-off to the masterfile.
-import type { Category, MasterItem, TripItem } from '../db/types';
+// Add to trip (SPEC.md, Screens) with rules 3, 5, 12 and 19: master items not on
+// the trip, one-off lines, restoring removed lines, and saving a one-off to the
+// masterfile.
+import type { Category, MasterItem, Occasion, TripItem } from '../db/types';
 import { emptyDraft, validateDraft } from '../masterfile/edit';
 import { groupByCategory } from '../masterfile/filter';
 import { matchesSearch } from '../masterfile/search';
@@ -20,6 +21,27 @@ export interface AddableGroup {
 
 /** A generic line is linked to a master item and is not an occasion item (as in tripChanges.ts). */
 const isGeneric = (item: TripItem) => item.occasionId === null && item.masterItemId !== null;
+
+/**
+ * Rules 5 and 19: a removed line comes back as the same record. `deletedAt`,
+ * `removedByUser` and the packed tick are cleared and everything else is kept,
+ * including quantity, note, bag, to-buy flag and an occasion item's description.
+ * Restoring counts as adding by hand, so the line is touched (rule 3). One
+ * function for every kind of line, so they cannot come back differently.
+ */
+function reviveItem(item: TripItem, now: string): TripItem {
+  return { ...item, deletedAt: null, removedByUser: false, packed: false, touched: true, updatedAt: now };
+}
+
+/**
+ * The earlier generic line that comes back for a master item. If several exist,
+ * the most recently changed one.
+ */
+function latestRemovedGeneric(tripItems: readonly TripItem[], masterId: string): TripItem | undefined {
+  return tripItems
+    .filter((i) => isGeneric(i) && !isLive(i) && i.masterItemId === masterId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+}
 
 /**
  * Master items that can be added: live and not archived (rule 13), with no live
@@ -81,16 +103,155 @@ export function addMasterItemsToTrip(input: AddMasterItemsInput): { added: TripI
     const master = addable.get(id);
     if (!master) continue;
     // If several earlier lines exist for the item, the most recently changed one comes back.
-    const earlier = tripItems
-      .filter((i) => isGeneric(i) && !isLive(i) && i.masterItemId === id)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const earlier = latestRemovedGeneric(tripItems, id);
     if (earlier) {
-      revived.push({ ...earlier, deletedAt: null, removedByUser: false, packed: false, touched: true, updatedAt: ctx.now });
+      revived.push(reviveItem(earlier, ctx.now));
     } else {
       added.push({ ...tripItemFromMaster(master, tripId, ctx), touched: true });
     }
   }
   return { added, revived };
+}
+
+/** A removed one-off line or occasion item (rule 19). Removed generic lines are offered by addableMasterItems. */
+export interface RemovedLine {
+  line: TripItem;
+  kind: 'one-off' | 'occasion';
+  /** The occasion an occasion item belongs to. null for a one-off line. */
+  occasion: Occasion | null;
+}
+
+/**
+ * Rule 19: the removed lines Add to trip offers besides the generic ones. A
+ * one-off line or occasion item counts as removed when the user removed it
+ * (`removedByUser`), which is the only way either can be removed from a trip's
+ * checklist: rule 4 never removes them. An occasion item is offered only while
+ * its occasion is live, so items deleted along with an occasion (rule 16) are
+ * never offered, and neither is one the user removed before the occasion went.
+ * `tripItems` and `occasions` are this trip's, deleted ones included.
+ */
+export function removedLines(tripItems: readonly TripItem[], occasions: readonly Occasion[]): RemovedLine[] {
+  const liveOccasions = new Map(occasions.filter(isLive).map((o) => [o.id, o]));
+  const found: RemovedLine[] = [];
+  for (const line of tripItems) {
+    if (isLive(line) || !line.removedByUser) continue;
+    if (line.occasionId !== null) {
+      const occasion = liveOccasions.get(line.occasionId);
+      if (occasion && occasion.tripId === line.tripId) found.push({ line, kind: 'occasion', occasion });
+    } else if (line.masterItemId === null) {
+      found.push({ line, kind: 'one-off', occasion: null });
+    }
+  }
+  return found;
+}
+
+export interface RestoreLinesInput {
+  tripId: string;
+  /** IDs of removed one-off lines and occasion items, as removedLines offers them. */
+  lineIds: readonly string[];
+  /** All of the trip's lines, deleted ones included. */
+  tripItems: readonly TripItem[];
+  /** All of the trip's occasions, deleted ones included. */
+  occasions: readonly Occasion[];
+  ctx: RuleContext;
+}
+
+/**
+ * Rule 19: the chosen removed one-off lines and occasion items, each returned as
+ * the same record (see reviveItem). Anything that is not on offer, such as an
+ * occasion item whose occasion has gone, a line that is already back, or an ID
+ * listed twice, is skipped.
+ */
+export function restoreRemovedLines(input: RestoreLinesInput): TripItem[] {
+  const { tripId, lineIds, ctx } = input;
+  const offered = new Map(
+    removedLines(
+      input.tripItems.filter((i) => i.tripId === tripId),
+      input.occasions.filter((o) => o.tripId === tripId),
+    ).map((r) => [r.line.id, r.line]),
+  );
+  return [...new Set(lineIds)].flatMap((id) => {
+    const line = offered.get(id);
+    return line ? [reviveItem(line, ctx.now)] : [];
+  });
+}
+
+/** One row in the Removed earlier list (SPEC.md, phase 8). */
+export interface RemovedEntry {
+  /** 'master' is a masterfile line, brought back through its master item. The others are brought back by line. */
+  kind: 'master' | 'one-off' | 'occasion';
+  /** What to pass back to restore it: the master item's ID for 'master', the line's ID for the others. */
+  id: string;
+  name: string;
+  categoryId: string;
+  /** An occasion item's description, otherwise empty. */
+  description: string;
+  /** The occasion an occasion item belongs to, otherwise null. */
+  occasion: Occasion | null;
+  /** When it was removed, to put the latest first. */
+  removedAt: string;
+}
+
+export interface AddToTripView {
+  /** The Removed earlier list, matching the search: latest removed first, then by name. */
+  removed: RemovedEntry[];
+  /** How many lines are removed earlier before the search narrows the list. */
+  removedTotal: number;
+  /** Master items that can be added and are not removed earlier, by category. */
+  groups: AddableGroup[];
+}
+
+const byRemoval = (a: RemovedEntry, b: RemovedEntry) =>
+  b.removedAt.localeCompare(a.removedAt) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
+/**
+ * What the Add to trip screen shows (SPEC.md, rule 19 and phase 8): the Removed
+ * earlier list, then the master items by category. A master item removed earlier
+ * is in the list and not in its category, so nothing shows twice. Built on
+ * addableMasterItems and addToTripGroups, which decide what can be added.
+ * `tripItems` and `occasions` are this trip's, deleted ones included.
+ */
+export function addToTripView(
+  categories: readonly Category[],
+  masterItems: readonly MasterItem[],
+  tripItems: readonly TripItem[],
+  occasions: readonly Occasion[],
+  query: string,
+): AddToTripView {
+  const grouped = addToTripGroups(categories, masterItems, tripItems, query);
+  const generic: RemovedEntry[] = grouped.flatMap((g) =>
+    g.items
+      .filter((a) => a.removedEarlier)
+      .map(({ master }) => ({
+        kind: 'master' as const,
+        id: master.id,
+        name: master.name,
+        categoryId: master.categoryId,
+        description: '',
+        occasion: null,
+        removedAt: latestRemovedGeneric(tripItems, master.id)?.deletedAt ?? '',
+      })),
+  );
+  const lines = removedLines(tripItems, occasions);
+  const matching: RemovedEntry[] = lines
+    .filter(({ line, occasion }) => matchesSearch(`${line.name} ${line.occasionDescription} ${occasion?.name ?? ''}`, query))
+    .map(({ line, kind, occasion }) => ({
+      kind,
+      id: line.id,
+      name: line.name,
+      categoryId: line.categoryId,
+      description: line.occasionDescription,
+      occasion,
+      removedAt: line.deletedAt ?? '',
+    }));
+  const removedGenericTotal = addableMasterItems(masterItems, tripItems).filter((a) => a.removedEarlier).length;
+  return {
+    removed: [...generic, ...matching].sort(byRemoval),
+    removedTotal: removedGenericTotal + lines.length,
+    groups: grouped
+      .map((g) => ({ category: g.category, items: g.items.filter((a) => !a.removedEarlier) }))
+      .filter((g) => g.items.length > 0),
+  };
 }
 
 /** Returns a message for the user, or null when the one-off can be added. */
