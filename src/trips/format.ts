@@ -37,6 +37,24 @@ export function describeTripChange(c: TripChangeCounts): string {
   );
 }
 
+/** After Remove in select mode (SPEC.md, "Bulk actions on the Packing tab in phase 7b"). */
+export function describeLinesRemoved(count: number): string {
+  return count === 0 ? 'Those lines are no longer on the trip.' : `Removed ${plural(count, 'line', 'lines')}.`;
+}
+
+/** After Move to bag. A line already in the bag is not counted. */
+export function describeLinesMoved(count: number, bagName: string): string {
+  return count === 0 ? `Those lines are already in ${bagName}.` : `Moved ${plural(count, 'line', 'lines')} to ${bagName}.`;
+}
+
+/** After removing a whole category group. Occasion items are left in place and counted. */
+export function describeCategoryRemoved(count: number, categoryName: string, leftInPlace: number): string {
+  const left = leftInPlace === 0 ? '' : ` ${plural(leftInPlace, 'occasion item', 'occasion items')} left in place.`;
+  return count === 0
+    ? `Nothing to remove from ${categoryName}.${left}`
+    : `Removed ${plural(count, 'line', 'lines')} from ${categoryName}.${left}`;
+}
+
 /**
  * The warning shown on an occasion card and in the occasion form (rule 17), or
  * null when the date is inside the trip's dates.

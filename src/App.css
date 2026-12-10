@@ -721,3 +721,39 @@ textarea.input {
 .update-banner p {
   flex: 1;
 }
+
+/* ---- Phase 7b: bulk actions on the Packing tab ---- */
+
+/* A category heading with its Remove button beside it */
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.group-head .group-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The message after a bulk action, with Undo. Fixed just above the tab bar (the bar is a touch target
+   plus two paddings tall), so it stays in view wherever the list is scrolled to. Below sheets. */
+.undo-bar {
+  position: fixed;
+  left: var(--space-m);
+  right: var(--space-m);
+  bottom: calc(env(safe-area-inset-bottom) + var(--touch-target) + var(--space-s) * 2 + var(--space-m));
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-s) var(--space-s) var(--space-m);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.undo-bar p {
+  flex: 1;
+}

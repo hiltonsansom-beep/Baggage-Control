@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeCategoryRemoved,
+  describeLinesMoved,
+  describeLinesRemoved,
   describeTripChange,
   formatDate,
   formatDateRange,
@@ -51,5 +54,32 @@ describe('trip text', () => {
     expect(occasionDateWarningText('2027-07-01', trip)).toBeNull();
     expect(occasionDateWarningText('2027-07-08', trip)).toBeNull();
     expect(occasionDateWarningText('', trip)).toBeNull();
+  });
+});
+
+describe('bulk action messages (phase 7b)', () => {
+  it('says how many lines were removed', () => {
+    expect(describeLinesRemoved(1)).toBe('Removed 1 line.');
+    expect(describeLinesRemoved(3)).toBe('Removed 3 lines.');
+    expect(describeLinesRemoved(0)).toBe('Those lines are no longer on the trip.');
+  });
+
+  it('says how many lines were moved, and to which bag', () => {
+    expect(describeLinesMoved(1, 'On me')).toBe('Moved 1 line to On me.');
+    expect(describeLinesMoved(3, 'Cabin bag')).toBe('Moved 3 lines to Cabin bag.');
+    expect(describeLinesMoved(0, 'Cabin bag')).toBe('Those lines are already in Cabin bag.');
+  });
+
+  it('says how many lines a category lost, and how many occasion items stayed', () => {
+    const peptides = 'Peptides and injection kit';
+    expect(describeCategoryRemoved(6, peptides, 0)).toBe('Removed 6 lines from Peptides and injection kit.');
+    expect(describeCategoryRemoved(6, peptides, 1)).toBe('Removed 6 lines from Peptides and injection kit. 1 occasion item left in place.');
+    expect(describeCategoryRemoved(1, peptides, 2)).toBe('Removed 1 line from Peptides and injection kit. 2 occasion items left in place.');
+  });
+
+  it('says so when a category had nothing to remove', () => {
+    const peptides = 'Peptides and injection kit';
+    expect(describeCategoryRemoved(0, peptides, 0)).toBe('Nothing to remove from Peptides and injection kit.');
+    expect(describeCategoryRemoved(0, peptides, 2)).toBe('Nothing to remove from Peptides and injection kit. 2 occasion items left in place.');
   });
 });
