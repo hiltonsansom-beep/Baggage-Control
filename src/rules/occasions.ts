@@ -2,6 +2,7 @@
 // are listed in, occasion items, and deleting an occasion. Pure, so the logic
 // can be tested without a screen or a database.
 import type { MasterItem, Occasion, Trip, TripItem } from '../db/types';
+import { compareNames, sortByName } from '../masterfile/itemOrder';
 import { oneOffTripItem } from './addToTrip';
 import { tripItemFromMaster } from './autofill';
 import { isLive, type RuleContext } from './context';
@@ -90,11 +91,12 @@ export function sortOccasions(occasions: readonly Occasion[]): Occasion[] {
   return occasions.filter(isLive).sort(compareOccasions);
 }
 
-/** An occasion's live items, in name order, then description. */
+/** An occasion's live items, in name order (rule 23), then description. */
 export function occasionItemsOf(occasionId: string, items: readonly TripItem[]): TripItem[] {
-  return items
-    .filter((i) => isLive(i) && i.occasionId === occasionId)
-    .sort((a, b) => a.name.localeCompare(b.name) || a.occasionDescription.localeCompare(b.occasionDescription) || a.id.localeCompare(b.id));
+  return sortByName(
+    items.filter((i) => isLive(i) && i.occasionId === occasionId),
+    (a, b) => compareNames(a.occasionDescription, b.occasionDescription),
+  );
 }
 
 /**

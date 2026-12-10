@@ -10,7 +10,7 @@ import type { Bag, Category, MasterItem, Occasion, TripItem } from '../db/types'
 import { matchesSearch } from '../masterfile/search';
 import { bagWarningCount } from './cabin';
 import { isLive } from './context';
-import { groupTripItems } from './tripItemGroups';
+import { groupTripItems, sortTripItems } from './tripItemGroups';
 
 export type PackingMode = 'category' | 'bag';
 
@@ -59,7 +59,7 @@ export interface PackingViewInput {
   mode: PackingMode;
   flying: boolean;
   categories: readonly Category[];
-  /** Used for item order and for the tag filter. */
+  /** Used for the tag filter. */
   masterItems: readonly MasterItem[];
   bags: readonly Bag[];
   items: readonly TripItem[];
@@ -118,17 +118,19 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
   };
 
   if (mode === 'category') {
-    // Rule 10: pack-last lines leave their category and form one group at the end.
-    const regular = groupTripItems(categories, live.filter((i) => !i.packLast), masterItems, occasions);
-    const last = groupTripItems(categories, live.filter((i) => i.packLast), masterItems, occasions).flatMap((g) => g.items);
+    // Rule 10: pack-last lines leave their category and form one group at the end. Rule 23: that
+    // group is in name order across every category, like each category's own lines.
+    const regular = groupTripItems(categories, live.filter((i) => !i.packLast), occasions);
+    const last = sortTripItems(live.filter((i) => i.packLast), occasions);
     return [
       ...regular.map((g) => makeGroup(`category:${g.category.id}`, g.category.name, g.items, 0, false, g.category.id || null)),
       makeGroup('pack-last', 'Pack last', last, 0, false),
     ].filter(notNull);
   }
 
-  // One list in category order, then master item order, that both views draw from.
-  const ordered = groupTripItems(categories, live, masterItems, occasions).flatMap((g) => g.items);
+  // Rule 23: one list in name order across every category. Each bag, Unassigned and each Pack last
+  // divider draw their lines from it, so they are in name order too.
+  const ordered = sortTripItems(live, occasions);
   const liveBags = bags.filter(isLive).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   const knownBagIds = new Set(liveBags.map((b) => b.id));
   return [

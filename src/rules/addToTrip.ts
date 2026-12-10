@@ -4,6 +4,7 @@
 import type { Category, MasterItem, Occasion, TripItem } from '../db/types';
 import { emptyDraft, validateDraft } from '../masterfile/edit';
 import { groupByCategory } from '../masterfile/filter';
+import { compareNames } from '../masterfile/itemOrder';
 import { matchesSearch } from '../masterfile/search';
 import { tripItemFromMaster } from './autofill';
 import { isLive, type RuleContext } from './context';
@@ -19,8 +20,11 @@ export interface AddableGroup {
   items: AddableItem[];
 }
 
-/** A generic line is linked to a master item and is not an occasion item (as in tripChanges.ts). */
-const isGeneric = (item: TripItem) => item.occasionId === null && item.masterItemId !== null;
+/**
+ * A generic line is linked to a master item and is not an occasion item (as in tripChanges.ts).
+ * SPEC.md calls it an ordinary line.
+ */
+export const isGeneric = (item: Pick<TripItem, 'occasionId' | 'masterItemId'>) => item.occasionId === null && item.masterItemId !== null;
 
 /**
  * Rules 5 and 19: a removed line comes back as the same record. `deletedAt`,
@@ -202,7 +206,7 @@ export interface AddToTripView {
 }
 
 const byRemoval = (a: RemovedEntry, b: RemovedEntry) =>
-  b.removedAt.localeCompare(a.removedAt) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  b.removedAt.localeCompare(a.removedAt) || compareNames(a.name, b.name) || a.id.localeCompare(b.id);
 
 /**
  * What the Add to trip screen shows (SPEC.md, rule 19 and phase 8): the Removed

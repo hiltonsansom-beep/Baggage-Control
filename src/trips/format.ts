@@ -66,6 +66,11 @@ export function describeItemsAdded(counts: { added: number; revived: number }): 
   return `Added ${plural(added, 'item', 'items')} to the trip and restored ${plural(revived, 'item', 'items')}.`;
 }
 
+/** After the Masterfile question is answered Yes (rule 22). */
+export function describeMasterfileMoved(itemName: string, categoryName: string): string {
+  return `Moved “${itemName}” to ${categoryName} in the Masterfile too.`;
+}
+
 /** After Add task adds one task. `restored` is true when a removed task came back (rule 19). */
 export function describeTaskAdded(name: string, restored: boolean): string {
   return `${restored ? 'Restored' : 'Added'} “${name}”.`;

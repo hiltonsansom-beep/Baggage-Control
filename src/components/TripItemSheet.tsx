@@ -1,12 +1,15 @@
 // The trip item sheet (SPEC.md, Screens), opened by tapping a line: quantity,
-// bag, to buy and note, plus Remove from trip (rule 5) and, for one-off lines,
-// Save to masterfile (rule 12). An occasion item (rule 7) also shows its
-// occasion and lets you edit its description. Changing quantity, bag, to buy
-// or note marks the line touched (rule 3); that is done by the store, not here.
+// bag, category, to buy and note, plus Remove from trip (rule 5) and, for
+// one-off lines, Save to masterfile (rule 12). An occasion item (rule 7) also
+// shows its occasion and lets you edit its description. Changing quantity, bag,
+// category, to buy or note marks the line touched (rule 3); that is done by the
+// store, not here. A new category (rule 22) is passed to `onSaved`, so the
+// caller can ask about the Masterfile.
 import { useState } from 'react';
 import { db } from '../db/db';
-import type { Bag, Trip, TripItem } from '../db/types';
+import type { Bag, Category, Trip, TripItem } from '../db/types';
 import { hasCabinWarning } from '../rules/cabin';
+import { lineCategoryChoices } from '../rules/categoryChange';
 import { MAX_QUANTITY, parseQuantity, QUANTITY_MESSAGE } from '../rules/itemDetails';
 import { saveFailureMessage } from '../storage/errors';
 import { removeItemFromTrip, saveItemDetails } from '../trips/itemStore';
@@ -18,8 +21,9 @@ export function TripItemSheet({
   item,
   trip,
   bags,
-  categoryName,
+  categories,
   occasionLabel,
+  onSaved,
   onSaveToMasterfile,
   onRemoved,
   onClose,
@@ -28,9 +32,12 @@ export function TripItemSheet({
   trip: Pick<Trip, 'flying'>;
   /** The trip's live bags, in order. */
   bags: readonly Bag[];
-  categoryName: string;
+  /** Every category, archived ones included. The chooser offers only those rule 20 allows. */
+  categories: readonly Category[];
   /** For an occasion item: the occasion's name and date. */
   occasionLabel?: string;
+  /** Called once the sheet is saved: the new category's ID when the category changed (rule 22), otherwise null. */
+  onSaved: (changedCategoryId: string | null) => void | Promise<void>;
   /** Offered only for one-off lines. */
   onSaveToMasterfile?: () => void;
   onRemoved: (name: string) => void;
@@ -39,6 +46,7 @@ export function TripItemSheet({
   const [quantityText, setQuantityText] = useState(String(item.quantity));
   // A bag that has gone is shown as Unassigned, so the select never holds a value it cannot show.
   const [bagId, setBagId] = useState<string | null>(bags.some((b) => b.id === item.bagId) ? item.bagId : null);
+  const [categoryId, setCategoryId] = useState(item.categoryId);
   const [toBuy, setToBuy] = useState(item.toBuy);
   const [note, setNote] = useState(item.note);
   const [description, setDescription] = useState(item.occasionDescription);
@@ -47,7 +55,8 @@ export function TripItemSheet({
 
   const warn = hasCabinWarning(trip.flying, { keepInCabin: item.keepInCabin, bagId }, bags);
   const isOccasionItem = item.occasionId !== null;
-  const facts = [categoryName, item.packLast ? 'Pack last' : '', item.keepInCabin ? 'Keep in cabin' : ''].filter(Boolean).join(' · ');
+  const facts = [item.packLast ? 'Pack last' : '', item.keepInCabin ? 'Keep in cabin' : ''].filter(Boolean).join(' · ');
+  const categoryChoices = lineCategoryChoices(categories, item.categoryId);
 
   function step(delta: number) {
     const current = parseQuantity(quantityText) ?? item.quantity;
@@ -75,10 +84,10 @@ export function TripItemSheet({
       await saveItemDetails(
         db,
         item.id,
-        { quantity, bagId, toBuy, note, ...(isOccasionItem ? { description } : {}) },
+        { quantity, bagId, categoryId, toBuy, note, ...(isOccasionItem ? { description } : {}) },
         new Date().toISOString(),
       );
-      onClose();
+      await onSaved(categoryId === item.categoryId ? null : categoryId);
     });
   }
 
@@ -100,7 +109,7 @@ export function TripItemSheet({
         }}
       >
         {occasionLabel && <p className="row-occasion small">{occasionLabel}</p>}
-        <p className="muted small">{facts}</p>
+        {facts && <p className="muted small">{facts}</p>}
 
         {isOccasionItem && (
           <label className="field">
@@ -157,6 +166,17 @@ export function TripItemSheet({
             {CABIN_WARNING_TEXT}
           </p>
         )}
+
+        <label className="field">
+          <span className="field-label">Category</span>
+          <select className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            {categoryChoices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <label className="check-row">
           <input type="checkbox" checked={toBuy} onChange={(e) => setToBuy(e.target.checked)} />

@@ -12,34 +12,34 @@ const line = (masterId: string, extra = {}) => {
 };
 
 describe('trip items grouped by category', () => {
-  it('groups in category order and items in master item order', () => {
+  it('groups in category order and puts the items inside each group in alphabetical order (rule 23)', () => {
     const items = [line('item-passport'), line('item-sunglasses'), line('item-toothbrush'), line('item-tshirt')];
-    const groups = groupTripItems(categories, items, masterItems);
+    const groups = groupTripItems(categories, items);
     expect(groups.map((g) => g.category.name)).toEqual(['Clothes', 'Wash bag', 'Documents']);
-    expect(groups[0].items.map((i) => i.name)).toEqual(['T-shirt', 'Sunglasses']);
+    expect(groups[0].items.map((i) => i.name)).toEqual(['Sunglasses', 'T-shirt']);
   });
 
-  it('puts one-off items at the end of a category, in alphabetical order', () => {
+  it('mixes one-off items in alphabetically, never at the end of a category (rule 23)', () => {
     const oneOff = (name: string) => ({ ...line('item-tshirt'), id: name, masterItemId: null, name });
     const items = [oneOff('Zip bag'), line('item-swimsuit'), oneOff('Beach tent'), line('item-tshirt')];
-    const clothes = groupTripItems(categories, items, masterItems)[0];
-    expect(clothes.items.map((i) => i.name)).toEqual(['T-shirt', 'Swimsuit', 'Beach tent', 'Zip bag']);
+    const clothes = groupTripItems(categories, items)[0];
+    expect(clothes.items.map((i) => i.name)).toEqual(['Beach tent', 'Swimsuit', 'T-shirt', 'Zip bag']);
   });
 
   it('uses the category stored on the trip item (rule 2), not the master item', () => {
     const moved = line('item-tshirt', { categoryId: 'cat-docs' });
-    const groups = groupTripItems(categories, [moved], masterItems);
+    const groups = groupTripItems(categories, [moved]);
     expect(groups.map((g) => g.category.id)).toEqual(['cat-docs']);
   });
 
   it('leaves out deleted items and empty categories', () => {
     const items = [line('item-tshirt', { deletedAt: NOW }), line('item-passport')];
-    expect(groupTripItems(categories, items, masterItems).map((g) => g.category.id)).toEqual(['cat-docs']);
+    expect(groupTripItems(categories, items).map((g) => g.category.id)).toEqual(['cat-docs']);
   });
 
   it('keeps an item whose category has gone in a final "No category" group', () => {
     const gone = categories.map((c) => (c.id === 'cat-wash' ? { ...c, deletedAt: NOW } : c));
-    const groups = groupTripItems(gone, [line('item-toothbrush'), line('item-tshirt')], masterItems);
+    const groups = groupTripItems(gone, [line('item-toothbrush'), line('item-tshirt')]);
     expect(groups.at(-1)?.category.name).toBe('No category');
     expect(groups.at(-1)?.items.map((i) => i.name)).toEqual(['Toothbrush']);
   });
@@ -57,7 +57,7 @@ describe('trip items grouped by category, with occasion items', () => {
     id,
   });
   const order = (items: ReturnType<typeof forOccasion>[], occasions: Occasion[]) =>
-    groupTripItems(categories, items, masterItems, occasions)[0].items.map((i) => i.id);
+    groupTripItems(categories, items, occasions)[0].items.map((i) => i.id);
 
   it('puts the generic line first, then occasion lines by occasion date and time, then by description', () => {
     const items = [forOccasion(dinner, 'Cream', 'dinner'), forOccasion(wedding, 'White', 'wedding-white'), line('item-tshirt'), forOccasion(wedding, 'Navy', 'wedding-navy')];
@@ -69,10 +69,10 @@ describe('trip items grouped by category, with occasion items', () => {
     expect(order([...items].reverse(), [wedding, dinner])).toEqual(order(items, [dinner, wedding]));
   });
 
-  it('still orders by master item before anything else', () => {
+  it('sorts by name before anything else, then keeps an item’s own lines together', () => {
     const socks = { ...line('item-ski-socks'), occasionId: 'occ-wedding' };
     const items = [socks, forOccasion(dinner, 'Cream', 'dinner'), line('item-tshirt')];
-    expect(order(items, [wedding, dinner])).toEqual(['line-item-tshirt', 'dinner', 'line-item-ski-socks']);
+    expect(order(items, [wedding, dinner])).toEqual(['line-item-ski-socks', 'line-item-tshirt', 'dinner']);
   });
 
   it('puts occasion lines whose occasion is unknown after those with a known one, and does not fail', () => {

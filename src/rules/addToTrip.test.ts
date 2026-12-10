@@ -57,11 +57,11 @@ describe('master items that can be added to a trip', () => {
 });
 
 describe('the Add to trip list', () => {
-  it('groups by category in category order and leaves out empty categories', () => {
+  it('groups by category in category order, alphabetical inside (rule 23), and leaves out empty categories', () => {
     const groups = addToTripGroups(categories, masterItems, [line('item-tshirt'), line('item-ski-socks'), line('item-sunglasses'), line('item-swimsuit'), line('item-umbrella')], '');
     // Everything in Clothes is on the trip already (the archived hat is never listed), so Clothes is gone.
     expect(groups.map((g) => g.category.name)).toEqual(['Wash bag', 'Documents']);
-    expect(groups[1].items.map((a) => a.master.name)).toEqual(['Passport', 'Boarding pass']);
+    expect(groups[1].items.map((a) => a.master.name)).toEqual(['Boarding pass', 'Passport']);
   });
 
   it('filters by search, ignoring case and accents, and needs every word', () => {

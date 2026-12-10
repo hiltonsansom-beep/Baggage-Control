@@ -58,11 +58,11 @@ const titles = (groups: PackingGroup[]) => groups.map((g) => g.title);
 const group = (groups: PackingGroup[], title: string) => groups.find((g) => g.title === title)!;
 
 describe('category view', () => {
-  it('groups in category order, with master item order inside each group', () => {
+  it('groups in category order, with the lines in alphabetical order inside each group (rule 23)', () => {
     const groups = view();
     expect(titles(groups)).toEqual(['Clothes', 'Documents', 'Pack last']);
-    expect(names(groups[0].lines)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses']);
-    expect(names(groups[1].lines)).toEqual(['Passport', 'Boarding pass']);
+    expect(names(groups[0].lines)).toEqual(['Ski socks', 'Sunglasses', 'T-shirt']);
+    expect(names(groups[1].lines)).toEqual(['Boarding pass', 'Passport']);
   });
 
   it('puts pack-last lines in their own group at the end, and takes them out of their category (rule 10)', () => {
@@ -73,11 +73,11 @@ describe('category view', () => {
     expect(titles(groups)).not.toContain('Wash bag');
   });
 
-  it('orders the pack-last group by category, then master item order', () => {
-    const teeLast = items().map((i) => (i.name === 'T-shirt' ? { ...i, packLast: true } : i));
-    const groups = view({ items: teeLast });
-    // T-shirt is in Clothes and the toothbrush in Wash bag, so Clothes comes first.
-    expect(names(groups.at(-1)!.lines)).toEqual(['T-shirt', 'Toothbrush']);
+  it('orders the pack-last group by name across every category, not category by category (rule 23)', () => {
+    const lastToo = items().map((i) => (i.name === 'T-shirt' || i.name === 'Passport' ? { ...i, packLast: true } : i));
+    const groups = view({ items: lastToo });
+    // Category order would give T-shirt (Clothes), Toothbrush (Wash bag), Passport (Documents).
+    expect(names(groups.at(-1)!.lines)).toEqual(['Passport', 'T-shirt', 'Toothbrush']);
     expect(names(groups[0].lines)).toEqual(['Ski socks', 'Sunglasses']);
   });
 
@@ -85,9 +85,9 @@ describe('category view', () => {
     expect(view().every((g) => g.lastLines.length === 0)).toBe(true);
   });
 
-  it('puts one-off lines at the end of their category, in alphabetical order', () => {
+  it('mixes one-off lines in alphabetically, never at the end of their category (rule 23)', () => {
     const groups = view({ items: [...items(), oneOff('Zip bag'), oneOff('Beach tent')] });
-    expect(names(groups[0].lines)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses', 'Beach tent', 'Zip bag']);
+    expect(names(groups[0].lines)).toEqual(['Beach tent', 'Ski socks', 'Sunglasses', 'T-shirt', 'Zip bag']);
   });
 
   it('ignores lines that have been removed from the trip', () => {
@@ -127,7 +127,7 @@ describe('bag view', () => {
   it('puts pack-last lines at the bottom of their bag, under the divider (rule 10)', () => {
     const groups = bagView({ items: placed() });
     const suit = group(groups, 'Suitcase');
-    expect(names(suit.lines)).toEqual(['T-shirt', 'Ski socks']);
+    expect(names(suit.lines)).toEqual(['Ski socks', 'T-shirt']);
     expect(names(suit.lastLines)).toEqual(['Toothbrush']);
     expect(group(groups, 'Cabin bag').lastLines).toEqual([]);
   });
@@ -147,11 +147,12 @@ describe('bag view', () => {
     expect(names(groups[0].lines)).toEqual(['Sunglasses', 'Swimsuit', 'Umbrella']);
   });
 
-  it('keeps the same order inside a bag as category view: category order, then master item order, one-offs last', () => {
+  it('puts the lines inside a bag in name order across every category, one-offs mixed in (rule 23)', () => {
     const groups = bagView({
       items: [oneOff('Beach tent', { bagId: suitcase.id }), ...placed().filter((i) => i.bagId === suitcase.id), line('item-passport', { id: 'p2', bagId: suitcase.id })],
     });
-    expect(names(group(groups, 'Suitcase').lines)).toEqual(['T-shirt', 'Ski socks', 'Beach tent', 'Passport']);
+    // Category order would give T-shirt and Ski socks (Clothes) before Passport (Documents).
+    expect(names(group(groups, 'Suitcase').lines)).toEqual(['Beach tent', 'Passport', 'Ski socks', 'T-shirt']);
   });
 
   it('shows no bag that holds only removed lines', () => {
@@ -172,7 +173,7 @@ describe('ticking, counts and hide-ticked', () => {
   });
 
   it('shows ticked lines where they are when hide-ticked is off', () => {
-    expect(names(view({ items: ticked() })[0].lines)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses']);
+    expect(names(view({ items: ticked() })[0].lines)).toEqual(['Ski socks', 'Sunglasses', 'T-shirt']);
   });
 
   it('hides ticked lines in category view, with counts still showing full totals', () => {
@@ -186,7 +187,7 @@ describe('ticking, counts and hide-ticked', () => {
   it('hides ticked lines in bag view too, pack-last lines included, with counts still showing full totals', () => {
     const all = ticked().map((i) => ({ ...i, bagId: suitcase.id })).map((i) => (i.name === 'Toothbrush' ? { ...i, packed: true } : i));
     const suit = group(bagView({ items: all, hideTicked: true }), 'Suitcase');
-    expect(names(suit.lines)).toEqual(['Sunglasses', 'Boarding pass']);
+    expect(names(suit.lines)).toEqual(['Boarding pass', 'Sunglasses']);
     expect(suit.lastLines).toEqual([]); // the toothbrush is ticked
     expect([suit.packed, suit.total]).toEqual([4, 6]);
   });
@@ -218,8 +219,8 @@ describe('ticking, counts and hide-ticked', () => {
   });
 
   it('lingering has no effect when hide-ticked is off, or on lines that are not ticked', () => {
-    expect(names(view({ items: ticked(), lingering: new Set(['line-item-tshirt']) })[0].lines)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses']);
-    expect(names(view({ items: items(), hideTicked: true, lingering: new Set(['line-item-tshirt']) })[0].lines)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses']);
+    expect(names(view({ items: ticked(), lingering: new Set(['line-item-tshirt']) })[0].lines)).toEqual(['Ski socks', 'Sunglasses', 'T-shirt']);
+    expect(names(view({ items: items(), hideTicked: true, lingering: new Set(['line-item-tshirt']) })[0].lines)).toEqual(['Ski socks', 'Sunglasses', 'T-shirt']);
   });
 });
 
@@ -286,8 +287,8 @@ describe('search and filters', () => {
     expect(titles(view({ items: toothbrushBuy, filter: filter({ toBuy: true }) }))).toEqual(['Pack last']);
     const groups = bagView({ items: withBuy(), filter: filter({ toBuy: true }) });
     expect(titles(groups)).toEqual(['Unassigned']);
-    // Nothing is in a bag, so both are Unassigned, in category order: Clothes before Documents.
-    expect(names(groups[0].lines)).toEqual(['Ski socks', 'Passport']);
+    // Nothing is in a bag, so both are Unassigned, in name order (rule 23): Passport before Ski socks.
+    expect(names(groups[0].lines)).toEqual(['Passport', 'Ski socks']);
   });
 
   it('search, category, tag and to buy combine: a line must pass every one that is set', () => {
@@ -388,17 +389,17 @@ describe('occasion items (rule 7)', () => {
   it('category view: an occasion item sits in its normal category, after the generic line for the same item, by occasion date', () => {
     const groups = v({ items: withOccasions(shirts()) });
     expect(titles(groups)).toEqual(['Clothes', 'Documents', 'Pack last']);
-    expect(described(groups[0].lines)).toEqual(['T-shirt|', 'T-shirt|Navy linen', 'T-shirt|Cream polo', 'Ski socks|', 'Sunglasses|']);
+    expect(described(groups[0].lines)).toEqual(['Ski socks|', 'Sunglasses|', 'T-shirt|', 'T-shirt|Navy linen', 'T-shirt|Cream polo']);
   });
 
   it('category view: occasion items of the same type and occasion go by description', () => {
     const groups = v({ items: withOccasions([forOccasion('item-tshirt', wedding, 'White'), forOccasion('item-tshirt', wedding, 'Navy')]) });
-    expect(described(groups[0].lines).slice(0, 3)).toEqual(['T-shirt|', 'T-shirt|Navy', 'T-shirt|White']);
+    expect(described(groups[0].lines).slice(2)).toEqual(['T-shirt|', 'T-shirt|Navy', 'T-shirt|White']);
   });
 
-  it('category view: a one-off occasion item goes among the one-offs at the end of its category', () => {
+  it('category view: a one-off occasion item is mixed in alphabetically with the rest of its category (rule 23)', () => {
     const groups = v({ items: withOccasions([oneOffFor(wedding, 'Fascinator', 'Sage green'), oneOff('Beach tent')]) });
-    expect(names(groups[0].lines)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses', 'Beach tent', 'Fascinator']);
+    expect(names(groups[0].lines)).toEqual(['Beach tent', 'Fascinator', 'Ski socks', 'Sunglasses', 'T-shirt']);
   });
 
   it('category view: a pack-last occasion item goes in the Pack last group with its description', () => {
@@ -462,7 +463,7 @@ describe('occasion items (rule 7)', () => {
 
   it('hide-ticked hides a ticked occasion item but not the generic line, and a lingering one stays for the undo moment', () => {
     const all = withOccasions(shirts()).map((i) => (i.occasionDescription === 'Navy linen' ? { ...i, packed: true } : i));
-    expect(described(v({ items: all, hideTicked: true })[0].lines)).toEqual(['T-shirt|', 'T-shirt|Cream polo', 'Ski socks|', 'Sunglasses|']);
+    expect(described(v({ items: all, hideTicked: true })[0].lines)).toEqual(['Ski socks|', 'Sunglasses|', 'T-shirt|', 'T-shirt|Cream polo']);
     const lingering = new Set(['occ-wedding-item-tshirt-Navy linen']);
     expect(described(v({ items: all, hideTicked: true, lingering })[0].lines)).toContain('T-shirt|Navy linen');
   });

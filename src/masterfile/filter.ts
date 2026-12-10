@@ -2,6 +2,7 @@
 // an item must pass all of the ones that are set.
 import type { Category, MasterItem } from '../db/types';
 import { isLive } from '../rules/context';
+import { sortByName } from './itemOrder';
 import { matchesSearch } from './search';
 
 export interface MasterfileFilter {
@@ -39,11 +40,6 @@ export function archivedItems(items: readonly MasterItem[]): MasterItem[] {
   return items.filter((i) => isLive(i) && i.archived);
 }
 
-/** Within a category: master item order, then name. */
-export function compareItems(a: MasterItem, b: MasterItem): number {
-  return a.order - b.order || a.name.localeCompare(b.name);
-}
-
 export interface ItemGroup {
   category: Pick<Category, 'id' | 'name'>;
   items: MasterItem[];
@@ -53,8 +49,9 @@ export interface ItemGroup {
 export const NO_CATEGORY = { id: '', name: 'No category' } as const;
 
 /**
- * Groups items by category, in category order. Empty groups are left out.
- * Items whose category is missing or deleted go in a final "No category" group.
+ * Groups items by category, in category order, and alphabetically by name inside
+ * each group (rule 23). Empty groups are left out. Items whose category is
+ * missing or deleted go in a final "No category" group.
  */
 export function groupByCategory(
   categories: readonly Category[],
@@ -64,9 +61,9 @@ export function groupByCategory(
   const known = new Set(liveCategories.map((c) => c.id));
   const groups: ItemGroup[] = liveCategories.map((category) => ({
     category,
-    items: items.filter((i) => i.categoryId === category.id).sort(compareItems),
+    items: sortByName(items.filter((i) => i.categoryId === category.id)),
   }));
-  const orphans = items.filter((i) => !known.has(i.categoryId)).sort(compareItems);
+  const orphans = sortByName(items.filter((i) => !known.has(i.categoryId)));
   if (orphans.length > 0) groups.push({ category: NO_CATEGORY, items: orphans });
   return groups.filter((g) => g.items.length > 0);
 }
