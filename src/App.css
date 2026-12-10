@@ -758,3 +758,32 @@ textarea.input {
 .undo-bar p {
   flex: 1;
 }
+
+/* ---- Friend-ready: welcome screen ---- */
+
+/* There is no tab bar under the welcome screen, so less room is kept at the bottom */
+.screen.welcome-screen {
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-l));
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.welcome .screen-header {
+  margin-bottom: 0;
+}
+
+/* The illustration's height comes from the theme; its drawing keeps its shape, centred */
+.welcome-art {
+  display: block;
+  width: 100%;
+  height: var(--illustration-height);
+}
+
+/* The title takes focus when the page changes, so a screen reader reads it. It is not a control, so no ring */
+.welcome h1:focus {
+  outline: none;
+}

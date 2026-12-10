@@ -34,7 +34,12 @@ interface FieldSpec {
 // Field rules per list, from the Records table. Optional references (and an
 // occasion's time) are null when empty; a missing or "" value is read as null.
 const FIELDS: { [K in ListName]: Record<string, FieldSpec> } = {
-  categories: { name: { type: 'string' }, order: { type: 'number' } },
+  categories: {
+    name: { type: 'string' },
+    order: { type: 'number' },
+    // Added in the Friend-ready phase. seed.json, the example list and older exports have none; it is read as false.
+    archived: { type: 'boolean', missing: false },
+  },
   tags: {
     name: { type: 'string' },
     kind: { type: { oneOf: ['activity', 'system'] } },

@@ -16,32 +16,49 @@ export const LOAD_FAILURE_TEXT = {
   cannotExport: 'Your data cannot be read right now, so a backup cannot be made.',
 } as const;
 
+/** How long the app waits for the database to open before showing the error screen (SPEC.md, "Friend-ready"). */
+export const DATABASE_OPEN_TIMEOUT_MS = 10_000;
+
 /**
- * True when the database opens. Checked at launch, because a screen's live query
- * does not fail when the database cannot be opened: Dexie keeps waiting in case it
- * opens later, so the screen would sit empty and the error boundary would never
- * see a failure. Never throws.
+ * Settles with whether `work` finished, or with false if it has not finished
+ * within `ms`. The work itself is left to finish or fail on its own. Never throws.
  */
-export async function databaseOpens(db: BaggageControlDB): Promise<boolean> {
-  try {
-    await db.open();
-    return true;
-  } catch {
-    return false;
-  }
+export function finishesWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    work.then(
+      () => {
+        clearTimeout(timer);
+        resolve(true);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(false);
+      },
+    );
+  });
+}
+
+/**
+ * True when the database opens within the time allowed. Checked at launch,
+ * because a screen's live query does not fail when the database cannot be
+ * opened: Dexie keeps waiting in case it opens later, so the screen would sit
+ * empty and the error boundary would never see a failure. A database that is
+ * still opening after 10 seconds counts as not opening, so the error screen
+ * shows in place of an empty app. Never throws.
+ */
+export function databaseOpens(db: BaggageControlDB, timeoutMs: number = DATABASE_OPEN_TIMEOUT_MS): Promise<boolean> {
+  // Wrapped, so that even an open that throws at once is counted as a failure rather than thrown.
+  return finishesWithin((async () => db.open())(), timeoutMs);
 }
 
 /**
  * True when every record can still be read, which is when a backup can be made.
- * False when the database will not open or a read fails. Never throws.
+ * False when the database will not open, a read fails, or reading has not
+ * finished within the time allowed (as when the database never opens). Never throws.
  */
-export async function canReadData(db: BaggageControlDB): Promise<boolean> {
-  try {
-    await readAllData(db);
-    return true;
-  } catch {
-    return false;
-  }
+export function canReadData(db: BaggageControlDB, timeoutMs: number = DATABASE_OPEN_TIMEOUT_MS): Promise<boolean> {
+  return finishesWithin(readAllData(db), timeoutMs);
 }
 
 /**

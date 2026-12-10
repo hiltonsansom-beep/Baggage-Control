@@ -19,6 +19,8 @@ export interface SyncFields {
 export interface Category extends SyncFields {
   name: string;
   order: number;
+  /** Hidden from every category chooser, but kept by trip lines and archived items (rule 20). */
+  archived: boolean;
 }
 
 export type TagKind = 'activity' | 'system';

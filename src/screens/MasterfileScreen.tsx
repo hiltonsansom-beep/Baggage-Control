@@ -10,6 +10,7 @@ import { ItemEditor } from '../components/ItemEditor';
 import { db } from '../db/db';
 import type { MasterItem } from '../db/types';
 import { addTagToItems, countWithTag, moveItemsToCategory, removeTagFromItems } from '../masterfile/bulk';
+import { choosableCategories, editorCategories } from '../masterfile/categoryManagement';
 import { archiveItem, createMasterItem, restoreItem, updateMasterItem, type ItemDraft } from '../masterfile/edit';
 import {
   activeItems,
@@ -52,17 +53,20 @@ export function MasterfileScreen() {
   const [picker, setPicker] = useState<Picker>(null);
   const [message, setMessage] = useState<{ text: string; problem: boolean } | null>(null);
 
+  // Every live category, archived ones included, so items keep showing under their category.
   const categories = useMemo(
     () => (data ? data.categories.filter((c) => c.deletedAt === null).sort((a, b) => a.order - b.order) : []),
     [data],
   );
+  // Rule 20: the filter, the editor and Move offer only categories that are not archived.
+  const choosable = useMemo(() => (data ? choosableCategories(data.categories) : []), [data]);
   const pickableTags = useMemo(() => (data ? selectableTags(data.tags) : []), [data]);
   const tagName = useMemo(() => new Map((data?.tags ?? []).map((t) => [t.id, t.name])), [data]);
 
   // A filter that points at a tag or category that is no longer there is ignored.
   const effective: MasterfileFilter = {
     ...filter,
-    categoryId: categories.some((c) => c.id === filter.categoryId) ? filter.categoryId : null,
+    categoryId: choosable.some((c) => c.id === filter.categoryId) ? filter.categoryId : null,
     tagId: pickableTags.some((t) => t.id === filter.tagId) ? filter.tagId : null,
   };
 
@@ -194,7 +198,7 @@ export function MasterfileScreen() {
   const summary = filtering
     ? `${visible.length} of ${plural(source.length, 'item', 'items')}`
     : view === 'active'
-      ? `${plural(active.length, 'item', 'items')} in ${plural(categories.length, 'category', 'categories')}`
+      ? `${plural(active.length, 'item', 'items')} in ${plural(choosable.length, 'category', 'categories')}`
       : `${plural(archived.length, 'archived item', 'archived items')}`;
 
   return (
@@ -228,7 +232,7 @@ export function MasterfileScreen() {
             onChange={(e) => setFilter({ ...filter, categoryId: e.target.value || null })}
           >
             <option value="">All categories</option>
-            {categories.map((c) => (
+            {choosable.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -259,7 +263,7 @@ export function MasterfileScreen() {
               <button
                 type="button"
                 className="button primary"
-                disabled={categories.length === 0}
+                disabled={choosable.length === 0}
                 onClick={() => setEditor({ mode: 'add' })}
               >
                 Add item
@@ -324,6 +328,8 @@ export function MasterfileScreen() {
         <div className="card stack">
           {filtering ? (
             <p className="muted">Nothing matches. Try fewer filters, or a shorter search.</p>
+          ) : view === 'active' && choosable.length === 0 ? (
+            <p className="muted">No categories yet. Add them in Settings, then add your items here.</p>
           ) : view === 'active' ? (
             <p className="muted">No items yet. Add the first one and the suitcase is on its way.</p>
           ) : (
@@ -384,9 +390,9 @@ export function MasterfileScreen() {
         <ItemEditor
           key={editor.mode === 'edit' ? editor.id : 'add'}
           item={editing}
-          categories={categories}
+          categories={editorCategories(categories, editing?.categoryId ?? null)}
           tags={pickableTags}
-          defaultCategoryId={effective.categoryId ?? categories[0]?.id ?? ''}
+          defaultCategoryId={effective.categoryId ?? choosable[0]?.id ?? ''}
           onSave={saveEditor}
           onArchive={editing ? archiveEditing : undefined}
           onClose={() => setEditor(null)}
@@ -414,7 +420,7 @@ export function MasterfileScreen() {
       {picker === 'move' && (
         <ChoiceSheet
           title={`Move ${plural(selectedVisible.size, 'item', 'items')} to`}
-          choices={categories.map((c) => ({ id: c.id, label: c.name }))}
+          choices={choosable.map((c) => ({ id: c.id, label: c.name }))}
           emptyMessage="There are no categories."
           onChoose={(id) => void bulkMove(id)}
           onClose={() => setPicker(null)}

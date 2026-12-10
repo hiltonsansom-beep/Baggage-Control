@@ -2,12 +2,13 @@
 // updates in phase 7"): choose a file, check format and version, show the
 // record counts, offer to export the current data first, confirm, then
 // replace all data on the phone and report the result. Used by the import
-// screen in Settings and by the empty Masterfile tab. The steps are decided by
+// screen in Settings and by the empty Masterfile tab, and with the example list
+// that comes with the app (SPEC.md, "Friend-ready"). The steps are decided by
 // importFlow; this file only shows them.
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useId, useReducer, type ChangeEvent } from 'react';
-import { parseBackup, type ParseResult, type RecordCounts } from '../backup/format';
-import { IMPORT_START, importFlow, type ChosenFile } from '../backup/importFlow';
+import { useEffect, useId, useReducer, useRef, type ChangeEvent } from 'react';
+import type { RecordCounts } from '../backup/format';
+import { fileChosen, IMPORT_START, importFlow, type ChosenFile } from '../backup/importFlow';
 import { replaceAllData } from '../backup/importBackup';
 import { db } from '../db/db';
 import type { ListName } from '../db/types';
@@ -29,27 +30,57 @@ const LIST_LABELS: Record<ListName, string> = {
 export function ImportBackup({
   chooseLabel = 'Choose a file',
   onImported,
+  bundled,
 }: {
   chooseLabel?: string;
   /** Called with the imported counts once the data has been replaced. */
   onImported?: (counts: RecordCounts) => void;
+  /**
+   * A file that comes with the app, such as the example list. It is chosen as soon
+   * as the screen opens, in place of a file from the phone, and then takes the
+   * same steps. After Cancel, the button chooses it again.
+   */
+  bundled?: { fileName: string; text: string };
 }) {
   const [state, dispatch] = useReducer(importFlow, IMPORT_START);
   const inputId = useId();
   const isEmpty = useLiveQuery(() => db.isEmpty(), []);
+  const bundledChosen = useRef(false);
+
+  /** A file's text is ready: check it and show the next step. */
+  function choose(fileName: string, text: string) {
+    // While the check of the phone is still running, assume it holds data, so the export is offered.
+    dispatch(fileChosen(fileName, text, isEmpty !== true, new Date().toISOString()));
+  }
+
+  function chooseBundled() {
+    if (!bundled) return;
+    bundledChosen.current = true;
+    choose(bundled.fileName, bundled.text);
+  }
+
+  // The bundled file is chosen once, as soon as it is known whether the phone holds data.
+  useEffect(() => {
+    if (bundled && !bundledChosen.current && isEmpty !== undefined) chooseBundled();
+  });
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = ''; // so the same file can be chosen again
     if (!file) return;
-    let result: ParseResult;
+    let text: string;
     try {
-      result = parseBackup(await file.text(), new Date().toISOString());
+      text = await file.text();
     } catch {
-      result = { ok: false, errors: ['This file could not be read.'] };
+      dispatch({
+        type: 'fileChosen',
+        fileName: file.name,
+        result: { ok: false, errors: ['This file could not be read.'] },
+        phoneHasData: isEmpty !== true,
+      });
+      return;
     }
-    // While the check of the phone is still running, assume it holds data, so the export is offered.
-    dispatch({ type: 'fileChosen', fileName: file.name, result, phoneHasData: isEmpty !== true });
+    choose(file.name, text);
   }
 
   function replace(file: ChosenFile) {
@@ -63,7 +94,11 @@ export function ImportBackup({
     );
   }
 
-  const chooser = (
+  const chooser = bundled ? (
+    <button type="button" className="button primary" onClick={chooseBundled}>
+      {chooseLabel}
+    </button>
+  ) : (
     <>
       <input id={inputId} className="visually-hidden" type="file" onChange={onFile} />
       <label htmlFor={inputId} className="button primary">

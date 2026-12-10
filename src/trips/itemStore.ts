@@ -4,6 +4,7 @@
 // the records they need and writes the result.
 import type { BaggageControlDB } from '../db/db';
 import type { MasterItem, TripItem } from '../db/types';
+import { choosableCategories } from '../masterfile/categoryManagement';
 import { createMasterItem, validateDraft, type ItemDraft } from '../masterfile/edit';
 import {
   addMasterItemsToTrip,
@@ -118,7 +119,8 @@ export async function addItemsToTrip(
       db.categories.toArray(),
       db.occasions.where('tripId').equals(tripId).toArray(),
     ]);
-    const categoryIds = categories.filter(isLive).map((c) => c.id);
+    // Rule 20: a one-off line can only go in a category that is not archived.
+    const categoryIds = choosableCategories(categories).map((c) => c.id);
     const oneOffInputs = input.oneOffs ?? [];
     for (const oneOff of oneOffInputs) {
       const problem = validateOneOff(oneOff.name, oneOff.categoryId, categoryIds);
@@ -146,7 +148,8 @@ export async function saveOneOffToMasterfile(
   return db.transaction('rw', [db.tripItems, db.masterItems, db.categories], async () => {
     const item = await liveLine(db, itemId);
     if (item.masterItemId !== null) throw new Error('This line is already linked to the masterfile.');
-    const categories = (await db.categories.toArray()).filter(isLive);
+    // Rule 20: the new master item can only go in a category that is not archived.
+    const categories = choosableCategories(await db.categories.toArray());
     const problem = validateDraft(draft, categories.map((c) => c.id));
     if (problem) throw new Error(problem);
     const master = createMasterItem(draft, await db.masterItems.toArray(), ctx);
