@@ -37,6 +37,12 @@ export interface PackingGroup {
   /** Stable key for React. */
   key: string;
   title: string;
+  /**
+   * Category view: the category this group shows, which gets a Remove button on
+   * its heading (SPEC.md, "Bulk actions on the Packing tab in phase 7b"). Null for
+   * Pack last, for lines with no category, and for every group in bag view.
+   */
+  categoryId: string | null;
   /** Ticked lines in the whole group. Never changed by hide-ticked, search or filters. */
   packed: number;
   /** All lines in the whole group. Never changed by hide-ticked, search or filters. */
@@ -88,12 +94,20 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
   const shown = (item: TripItem): boolean => !(hideTicked && item.packed && !lingering.has(item.id));
 
   /** `all` is every line in the group, in display order. Null when no line matches the search and filters. */
-  const makeGroup = (key: string, title: string, all: TripItem[], warnings: number, splitPackLast: boolean) => {
+  const makeGroup = (
+    key: string,
+    title: string,
+    all: TripItem[],
+    warnings: number,
+    splitPackLast: boolean,
+    categoryId: string | null = null,
+  ) => {
     if (!all.some(matches)) return null;
     const visible = all.filter(matches).filter(shown);
     const group: PackingGroup = {
       key,
       title,
+      categoryId,
       packed: all.filter((i) => i.packed).length,
       total: all.length,
       warnings,
@@ -108,7 +122,7 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
     const regular = groupTripItems(categories, live.filter((i) => !i.packLast), masterItems, occasions);
     const last = groupTripItems(categories, live.filter((i) => i.packLast), masterItems, occasions).flatMap((g) => g.items);
     return [
-      ...regular.map((g) => makeGroup(`category:${g.category.id}`, g.category.name, g.items, 0, false)),
+      ...regular.map((g) => makeGroup(`category:${g.category.id}`, g.category.name, g.items, 0, false, g.category.id || null)),
       makeGroup('pack-last', 'Pack last', last, 0, false),
     ].filter(notNull);
   }

@@ -33,7 +33,7 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 | Trips | Upcoming trips sorted by start date, each with a packed-of-total count. Past trips below, newest first, with no count. A new trip button |
 | New trip | Name, destination, start date, end date, flying switch, crossing borders switch, activity tags. Saving creates the trip, the starter bags, the auto-filled items and the auto-filled tasks |
 | Trip header | Name, dates, nights, overall packed count, edit action, duplicate action, delete action |
-| Packing tab | The checklist. Category view or bag view. Hide-ticked toggle. Search box. Filters for category, tag and to buy. Counts per group |
+| Packing tab | The checklist. Category view or bag view. Hide-ticked toggle. Search box. Filters for category, tag and to buy. Counts per group. Select mode to remove lines or move them to a bag. Remove for a whole category group. Undo after each bulk action |
 | Bags tab | List of bags with name and kind. Add, rename, change kind, delete. On me is built in and cannot be deleted |
 | Occasions tab | Occasions in date order. Each shows name, date, optional time, note and its items. Add, edit, delete |
 | Tasks tab | The trip's tasks with ticks and a done-of-total count. Add a task from the library or a one-off task, rename a task, remove a task |
@@ -168,6 +168,19 @@ Where the sections above are silent, phase 7 builds this.
 - **Update banner.** When a new version is waiting, a small banner at the top of the screen says so, with a Reload button. It stays until tapped. Tapping it switches to the new version and reloads. The app never reloads by itself, even if the new version takes control some other way. Fully closing and reopening the app also loads a waiting version, as for any web app.
 - **Version label.** Under the Settings title, for example "Version 0.7.0 · abc1234": the `package.json` version and the short hash of the commit the app was built from.
 
+## Bulk actions on the Packing tab in phase 7b
+
+Where the sections above are silent, phase 7b builds this. It follows select mode on the Masterfile (see "Masterfile and tag behaviour"). It adds no new rule: removing follows rule 5 and moving to a bag follows rule 3.
+
+- **Select mode.** A Select button joins Search & filter and Add to trip in the Packing tab's controls, so it is always showing. It works in category view and in bag view. While select mode is on, tapping a line selects or unselects it instead of opening the item sheet, and a selection circle takes the place of the packed circle, so a line cannot be ticked until select mode ends. A bar stays at the top of the screen with the number selected, Select all (Select none when every line on screen is selected), Done, and the two actions, Remove and Move to bag. Both actions are off while nothing is selected. After Move to bag the lines stay selected, so another action can follow, as on the Masterfile. Lines that Remove has removed leave the selection. Done, or tapping Select again, ends select mode and clears the selection.
+- **Only what is on screen.** An action applies only to selected lines that are on screen at that moment, so search, filters and hide-ticked never change lines out of sight. A line that was selected and is now hidden is left alone and is not counted as selected. Select all selects the lines on screen. Changing the view keeps the selection, and the same rule then applies to what the new view shows.
+- **Remove.** Removes each selected line as rule 5 says: `deletedAt` and `removedByUser` are set. It asks for no confirmation, because Undo follows. A removed line is not brought back by turning a tag on (rule 4): Swim shorts (Beach tag), once removed, stay removed when the Beach tag is turned off and on again. A removed line that came from a master item can be added back through Add to trip (rule 5). A removed one-off line or occasion item cannot yet (see Backlog), so for those Undo is the only way back. An occasion item that is selected is removed like any other selected line.
+- **Move to bag.** Opens a list of the trip's bags in bag order, On me included. Choosing one moves each selected line to that bag and marks it touched (rule 3), so a later tag switch-off cannot remove it. A selected line that is already in that bag is left as it is, is not marked touched and is not counted. Unassigned is not offered here; a line can still be unassigned from its item sheet. The cabin warning follows the line to its new bag, as for any line (see "Bags and cabin warning").
+- **Remove a whole category group.** In category view, each category heading has a Remove button. It is not shown while select mode is on, and bag view has none. It removes every live line in that category on the trip as rule 5 says, ticked or not, whatever search, filters and hide-ticked are hiding. The heading's count already covers the whole category (see "Packing and Bags in phase 4", Counts). A line of that category that sits under Pack last (rule 10) is removed too. Occasion items in the category are never removed this way: they stay, and the message says how many. The Pack last heading has no Remove button, and neither has a No category heading. For example, Remove on Peptides and injection kit removes its lines and leaves any occasion items in it where they are.
+- **Undo.** After each of the three actions (Remove, Move to bag, removing a category group), a message appears above the tab bar with the number of lines changed and an Undo button. Both go after 8 seconds. Undo puts every line the action changed back exactly as it was before: `deletedAt`, `removedByUser`, `bagId`, `packed`, `touched` and every other field, `updatedAt` included. It restores the lines as they were before the action, so a change made to the same lines during those 8 seconds is overwritten. A new bulk action replaces the message, and leaving the Packing tab ends it, so only the latest action can be undone. Once the message has gone, a removed line that came from a master item can still come back through Add to trip as usual (rule 5). An action that changes nothing shows its message with no Undo button.
+- **Messages.** Removing shows, for example, "Removed 3 lines." Moving shows "Moved 3 lines to Cabin bag." Removing a category group shows "Removed 6 lines from Peptides and injection kit. 1 occasion item left in place." Where nothing changes, the message says so, for example "Those lines are already in Cabin bag." or "Nothing to remove from Peptides and injection kit. 2 occasion items left in place."
+- **Everything else keeps working.** Counts, hide-ticked, search, filters, the cabin warning and occasion labels are worked out from the trip's live lines, so they follow the new actions. Removed lines leave every count (rule 9), and Undo puts them back in.
+
 ## Masterfile and tag behaviour
 
 - **Search.** Ignores case and accents. Every word typed must appear in the item's name, in any order. An empty search matches everything.
@@ -251,6 +264,7 @@ Build one phase per session. Stop at the end of the phase, commit, and describe 
 | 5 | Occasions tab and occasion items with labels | Add a wedding and find its items in both views |
 | 6 | Task library and trip tasks driven by tags and switches | Turn flying off and on and watch the tasks |
 | 7 | Export, full import screen, update banner, a version label in Settings, so an update can be confirmed at a glance | Export, delete the app, reinstall and restore |
+| 7b | Bulk actions on the Packing tab: select mode with Remove and Move to bag, removing a whole category group, and Undo | Select lines and remove them, then Undo. Move lines to the Cabin bag. Remove a whole category group, then Undo |
 | 8 | Touch targets, empty states, error messages, final pass. Run `npm audit`: the report says which packages the warnings come from and whether any reach the published app, and only warnings that can be fixed without breaking changes are fixed | Use it for a real trip |
 
 ## Out of scope
@@ -264,3 +278,5 @@ Weather forecast display, weather-driven items, nights-based quantities, manual 
 Restore a removed occasion item from its occasion card
 
 Restore removed one-off tasks and items
+
+Swipe left to remove a line on the Packing tab

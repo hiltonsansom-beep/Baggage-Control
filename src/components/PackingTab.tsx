@@ -1,16 +1,21 @@
 // The Packing tab (SPEC.md, Screens and "Packing tab behaviour"): the
 // checklist in category view or bag view, with ticking, hide-ticked, search,
-// filters, counts and the cabin warning. All grouping and filtering is done by
-// buildPackingView in src/rules/packingView.ts; this file arranges it on screen.
+// filters, counts and the cabin warning, plus select mode, Remove for a category
+// group and Undo (SPEC.md, "Bulk actions on the Packing tab in phase 7b"). All
+// grouping and filtering is done by buildPackingView in src/rules/packingView.ts
+// and every bulk decision by src/rules/packingBulk.ts; this file arranges them.
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
 import type { Bag, Category, MasterItem, Occasion, Tag, Trip, TripItem } from '../db/types';
+import { moveLinesToBagInDb, removeCategoryInDb, removeLinesInDb, undoBulk } from '../trips/bulkStore';
 import { setItemPacked } from '../trips/itemStore';
-import { formatOccasionLabel, plural } from '../trips/format';
+import { describeCategoryRemoved, describeLinesMoved, describeLinesRemoved, formatOccasionLabel, plural } from '../trips/format';
 import { selectableTags } from '../masterfile/tagManagement';
+import { BAG_KIND_LABEL } from '../rules/bagEdit';
 import { hasCabinWarning } from '../rules/cabin';
 import { isLive } from '../rules/context';
 import { lineText } from '../rules/lineText';
+import { BULK_UNDO_MS, onScreenLineIds, selectedOnScreen } from '../rules/packingBulk';
 import {
   buildPackingView,
   isFilteringPacking,
@@ -22,6 +27,7 @@ import {
 } from '../rules/packingView';
 import { recallPackingUi, rememberPackingUi, type PackingUi } from '../screens/packingUi';
 import type { TripsRoute } from '../screens/tripsRoute';
+import { ChoiceSheet } from './ChoiceSheet';
 import { ItemSheetFlow } from './ItemSheetFlow';
 import { CABIN_WARNING_TEXT } from './TripItemSheet';
 
@@ -52,6 +58,22 @@ export function PackingTab({
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; problem: boolean } | null>(null);
+
+  // Select mode, as on the Masterfile. Selected lines are remembered by id, and an action only
+  // ever acts on the selected lines that are on screen.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [choosingBag, setChoosingBag] = useState(false);
+  // What the last bulk action did, and the lines as they were before it, for Undo.
+  const [bulkMessage, setBulkMessage] = useState<{ text: string; before: readonly TripItem[] } | null>(null);
+  const bulkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bulkBusy = useRef(false);
+  useEffect(
+    () => () => {
+      if (bulkTimer.current !== null) clearTimeout(bulkTimer.current);
+    },
+    [],
+  );
 
   // Lines ticked a moment ago stay visible when hide-ticked is on, so a mis-tap can be undone.
   const [lingering, setLingering] = useState<ReadonlySet<string>>(new Set());
@@ -130,9 +152,128 @@ export function PackingTab({
 
   const openItem = openId ? items.find((i) => i.id === openId) : undefined;
 
+  // Only lines on screen can be acted on: a selected line that a search, filter or hide-ticked has hidden is left alone.
+  const onScreen = onScreenLineIds(groups);
+  const chosen = selectedOnScreen(selected, groups);
+  const allChosen = onScreen.size > 0 && chosen.size === onScreen.size;
+
+  function toggleSelect(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  function endSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+    setChoosingBag(false);
+  }
+
+  function closeBulkMessage() {
+    if (bulkTimer.current !== null) clearTimeout(bulkTimer.current);
+    bulkTimer.current = null;
+    setBulkMessage(null);
+  }
+
+  /** Shows what a bulk action did. A newer message replaces the one before, so only the latest action can be undone. */
+  function showBulkMessage(text: string, before: readonly TripItem[]) {
+    closeBulkMessage();
+    setBulkMessage({ text, before });
+    bulkTimer.current = setTimeout(closeBulkMessage, BULK_UNDO_MS);
+  }
+
+  /** One bulk action at a time, so a double tap cannot replace the Undo message with a "nothing changed" one. */
+  async function runBulk(action: () => Promise<void>) {
+    if (bulkBusy.current) return;
+    bulkBusy.current = true;
+    try {
+      await action();
+    } catch (e) {
+      setNotice({ text: e instanceof Error ? e.message : String(e), problem: true });
+    } finally {
+      bulkBusy.current = false;
+    }
+  }
+
+  /** Removed lines leave the selection, so Undo does not bring them back already selected. */
+  function forget(removed: readonly TripItem[]) {
+    const gone = new Set(removed.map((line) => line.id));
+    setSelected((current) => new Set([...current].filter((id) => !gone.has(id))));
+  }
+
+  function removeSelected() {
+    const ids = chosen;
+    void runBulk(async () => {
+      const outcome = await removeLinesInDb(db, trip.id, ids, new Date().toISOString());
+      forget(outcome.before);
+      showBulkMessage(describeLinesRemoved(outcome.changed), outcome.before);
+    });
+  }
+
+  function moveSelected(bagId: string) {
+    setChoosingBag(false);
+    const ids = chosen;
+    const bagName = bags.find((b) => b.id === bagId)?.name ?? 'that bag';
+    void runBulk(async () => {
+      const outcome = await moveLinesToBagInDb(db, trip.id, ids, bagId, new Date().toISOString());
+      showBulkMessage(describeLinesMoved(outcome.changed, bagName), outcome.before);
+    });
+  }
+
+  function removeCategory(categoryId: string, name: string) {
+    void runBulk(async () => {
+      const outcome = await removeCategoryInDb(db, trip.id, categoryId, new Date().toISOString());
+      forget(outcome.before);
+      showBulkMessage(describeCategoryRemoved(outcome.changed, name, outcome.leftInPlace), outcome.before);
+    });
+  }
+
+  async function undoLastBulk() {
+    const last = bulkMessage;
+    if (!last || last.before.length === 0) return;
+    closeBulkMessage();
+    try {
+      await undoBulk(db, last.before);
+    } catch (e) {
+      setNotice({ text: e instanceof Error ? e.message : String(e), problem: true });
+    }
+  }
+
   function renderLine(item: TripItem) {
     const warn = hasCabinWarning(trip.flying, item, bags);
     const text = lineText(item, ui.mode, lookup);
+    const body = (
+      <>
+        <span className="row-main">
+          <span className="row-name" data-packed={item.packed}>
+            {item.name}
+          </span>
+          {text.description && <span className="row-desc">{text.description}</span>}
+          {text.detail && <span className="row-sub muted small">{text.detail}</span>}
+          {text.occasion && <span className="row-occasion small">{text.occasion}</span>}
+          {warn && <span className="row-warn">{CABIN_WARNING_TEXT}</span>}
+        </span>
+        {item.quantity > 1 && <span className="count">× {item.quantity}</span>}
+      </>
+    );
+    if (selecting) {
+      // In select mode the whole line is one tap target that selects it, and a selection circle takes the place of the packed circle.
+      const on = chosen.has(item.id);
+      return (
+        <li key={item.id}>
+          <button type="button" className="row" role="checkbox" aria-checked={on} onClick={() => toggleSelect(item.id)}>
+            <span className="tick" aria-hidden="true">
+              <span className="check" data-on={on}>
+                {on ? '✓' : ''}
+              </span>
+            </span>
+            {body}
+          </button>
+        </li>
+      );
+    }
     return (
       <li key={item.id}>
         <div className="line">
@@ -149,16 +290,7 @@ export function PackingTab({
             </span>
           </button>
           <button type="button" className="row" onClick={() => setOpenId(item.id)}>
-            <span className="row-main">
-              <span className="row-name" data-packed={item.packed}>
-                {item.name}
-              </span>
-              {text.description && <span className="row-desc">{text.description}</span>}
-              {text.detail && <span className="row-sub muted small">{text.detail}</span>}
-              {text.occasion && <span className="row-occasion small">{text.occasion}</span>}
-              {warn && <span className="row-warn">{CABIN_WARNING_TEXT}</span>}
-            </span>
-            {item.quantity > 1 && <span className="count">× {item.quantity}</span>}
+            {body}
           </button>
         </div>
       </li>
@@ -169,15 +301,27 @@ export function PackingTab({
     const nothingShown = group.lines.length === 0 && group.lastLines.length === 0;
     return (
       <section key={group.key} className="group">
-        <h2 className="group-title">
-          <span>{group.title}</span>
-          <span className="group-counts">
-            {group.warnings > 0 && <span className="warn-text small">{plural(group.warnings, 'cabin warning', 'cabin warnings')}</span>}
-            <span className="count">
-              {group.packed} of {group.total}
+        <div className="group-head">
+          <h2 className="group-title">
+            <span>{group.title}</span>
+            <span className="group-counts">
+              {group.warnings > 0 && <span className="warn-text small">{plural(group.warnings, 'cabin warning', 'cabin warnings')}</span>}
+              <span className="count">
+                {group.packed} of {group.total}
+              </span>
             </span>
-          </span>
-        </h2>
+          </h2>
+          {!selecting && group.categoryId !== null && (
+            <button
+              type="button"
+              className="button secondary compact warn-text"
+              aria-label={`Remove ${group.title}`}
+              onClick={() => removeCategory(group.categoryId!, group.title)}
+            >
+              Remove
+            </button>
+          )}
+        </div>
         <ul className="card list">
           {group.lines.map(renderLine)}
           {group.lastLines.length > 0 && <li className="list-divider">Pack last</li>}
@@ -243,6 +387,14 @@ export function PackingTab({
             Search &amp; filter
             {searchOrFilterOn && <span className="visually-hidden"> (on)</span>}
           </button>
+          <button
+            type="button"
+            className="button secondary"
+            aria-pressed={selecting}
+            onClick={() => (selecting ? endSelecting() : setSelecting(true))}
+          >
+            Select
+          </button>
           <button type="button" className="button primary" onClick={() => go({ name: 'add', id: trip.id })}>
             Add to trip
           </button>
@@ -291,6 +443,28 @@ export function PackingTab({
         )}
       </div>
 
+      {selecting && (
+        <div className="selectbar card stack" role="toolbar" aria-label="Bulk actions">
+          <div className="selectbar-top">
+            <span className="strong">{chosen.size} selected</span>
+            <button type="button" className="button secondary" onClick={() => setSelected(allChosen ? new Set() : onScreen)}>
+              {allChosen ? 'Select none' : 'Select all'}
+            </button>
+            <button type="button" className="button secondary" onClick={endSelecting}>
+              Done
+            </button>
+          </div>
+          <div className="button-row">
+            <button type="button" className="button secondary warn-text" disabled={chosen.size === 0} onClick={removeSelected}>
+              Remove
+            </button>
+            <button type="button" className="button primary" disabled={chosen.size === 0} onClick={() => setChoosingBag(true)}>
+              Move to bag
+            </button>
+          </div>
+        </div>
+      )}
+
       {items.length === 0 ? (
         <div className="card">
           <p className="muted">Nothing on this trip yet. Nothing to forget, either.</p>
@@ -315,6 +489,27 @@ export function PackingTab({
           onNotice={(text) => setNotice({ text, problem: false })}
           onClose={() => setOpenId(null)}
         />
+      )}
+
+      {choosingBag && (
+        <ChoiceSheet
+          title={`Move ${plural(chosen.size, 'line', 'lines')} to`}
+          choices={bags.map((b) => ({ id: b.id, label: b.name, detail: BAG_KIND_LABEL[b.kind] }))}
+          emptyMessage="This trip has no bags."
+          onChoose={moveSelected}
+          onClose={() => setChoosingBag(false)}
+        />
+      )}
+
+      {bulkMessage && (
+        <div className="undo-bar" role="status">
+          <p>{bulkMessage.text}</p>
+          {bulkMessage.before.length > 0 && (
+            <button type="button" className="button primary compact" onClick={() => void undoLastBulk()}>
+              Undo
+            </button>
+          )}
+        </div>
       )}
     </>
   );

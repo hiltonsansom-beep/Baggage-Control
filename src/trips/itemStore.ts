@@ -8,6 +8,7 @@ import { createMasterItem, validateDraft, type ItemDraft } from '../masterfile/e
 import { addMasterItemsToTrip, linkToMasterItem, oneOffTripItem, validateOneOff } from '../rules/addToTrip';
 import { isLive, type RuleContext } from '../rules/context';
 import { MAX_QUANTITY, QUANTITY_MESSAGE, type ItemDetails } from '../rules/itemDetails';
+import { removeTripItem } from '../rules/packingBulk';
 import { updateTripItem } from '../rules/touched';
 
 async function liveLine(db: BaggageControlDB, itemId: string): Promise<TripItem> {
@@ -66,7 +67,7 @@ export async function saveItemDetails(
 export async function removeItemFromTrip(db: BaggageControlDB, itemId: string, now: string): Promise<void> {
   await db.transaction('rw', db.tripItems, async () => {
     const item = await liveLine(db, itemId);
-    await db.tripItems.put({ ...item, deletedAt: now, removedByUser: true, updatedAt: now });
+    await db.tripItems.put(removeTripItem(item, now));
   });
 }
 
