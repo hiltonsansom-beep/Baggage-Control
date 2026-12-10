@@ -3,6 +3,7 @@
 // file reads the records they need and writes the result.
 import type { BaggageControlDB } from '../db/db';
 import type { Occasion, Trip, TripItem } from '../db/types';
+import { choosableCategories } from '../masterfile/categoryManagement';
 import { validateOneOff } from '../rules/addToTrip';
 import { isLive, type RuleContext } from '../rules/context';
 import {
@@ -87,7 +88,8 @@ export async function addOccasionItem(
       if (!master || !isLive(master) || master.archived) throw new Error('That item is no longer in the masterfile.');
       item = occasionItemFromMaster(master, occasion, input.description, ctx);
     } else {
-      const categoryIds = (await db.categories.toArray()).filter(isLive).map((c) => c.id);
+      // Rule 20: a one-off occasion item can only go in a category that is not archived.
+      const categoryIds = choosableCategories(await db.categories.toArray()).map((c) => c.id);
       const problem = validateOneOff(input.name, input.categoryId, categoryIds);
       if (problem) throw new Error(problem);
       item = occasionOneOffItem(occasion, input.name, input.categoryId, input.description, ctx);

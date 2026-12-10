@@ -10,10 +10,10 @@ import type { Bag, Category, MasterItem, Occasion, Tag, Trip, TripItem } from '.
 import { moveLinesToBagInDb, removeCategoryInDb, removeLinesInDb, undoBulk } from '../trips/bulkStore';
 import { setItemPacked } from '../trips/itemStore';
 import { describeCategoryRemoved, describeLinesMoved, describeLinesRemoved, formatOccasionLabel, plural } from '../trips/format';
+import { choosableCategories } from '../masterfile/categoryManagement';
 import { selectableTags } from '../masterfile/tagManagement';
 import { BAG_KIND_LABEL } from '../rules/bagEdit';
 import { hasCabinWarning } from '../rules/cabin';
-import { isLive } from '../rules/context';
 import { lineText } from '../rules/lineText';
 import { BULK_UNDO_MS, onScreenLineIds, selectedOnScreen } from '../rules/packingBulk';
 import {
@@ -117,12 +117,13 @@ export function PackingTab({
     }
   }
 
-  const liveCategories = categories.filter(isLive).sort((a, b) => a.order - b.order);
+  // The category filter offers only categories that are not archived (rule 20), as the tag filter does for tags.
+  const filterCategories = choosableCategories(categories);
   const pickableTags = selectableTags(tags);
   // A filter pointing at a category or tag that is no longer there is ignored.
   const filter: PackingFilter = {
     ...ui.filter,
-    categoryId: liveCategories.some((c) => c.id === ui.filter.categoryId) ? ui.filter.categoryId : null,
+    categoryId: filterCategories.some((c) => c.id === ui.filter.categoryId) ? ui.filter.categoryId : null,
     tagId: pickableTags.some((t) => t.id === ui.filter.tagId) ? ui.filter.tagId : null,
   };
   const filtering = isFilteringPacking(filter);
@@ -420,7 +421,7 @@ export function PackingTab({
                 onChange={(e) => setFilter({ categoryId: e.target.value || null })}
               >
                 <option value="">All categories</option>
-                {liveCategories.map((c) => (
+                {filterCategories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

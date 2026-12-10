@@ -6,7 +6,7 @@
 // with replaceAllData.
 import type { AllRecords } from '../db/types';
 import { importFailureMessage } from '../storage/errors';
-import type { ParseResult, RecordCounts } from './format';
+import { parseBackup, type ParseResult, type RecordCounts } from './format';
 
 export interface ChosenFile {
   fileName: string;
@@ -39,6 +39,15 @@ export type ImportEvent =
   | { type: 'cancel' };
 
 export const IMPORT_START: ImportState = { step: 'choose' };
+
+/**
+ * A file's text has been read: check it with parseBackup and move on. Used for a
+ * file chosen on the phone and for the example list that comes with the app
+ * (SPEC.md, "Friend-ready"), so both take exactly the same steps.
+ */
+export function fileChosen(fileName: string, text: string, phoneHasData: boolean, now: string): ImportEvent {
+  return { type: 'fileChosen', fileName, result: parseBackup(text, now), phoneHasData };
+}
 
 export function importFlow(state: ImportState, event: ImportEvent): ImportState {
   // Once the import is under way, only its outcome moves the screen on.

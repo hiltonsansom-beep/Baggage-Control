@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readAllData } from '../backup/exportBackup';
 import { BaggageControlDB } from '../db/db';
 import { NOW } from '../test/fixture';
-import { backupOffer, canReadData, databaseOpens, LOAD_FAILURE_TEXT, tryAgain } from './loadFailure';
+import { backupOffer, canReadData, DATABASE_OPEN_TIMEOUT_MS, databaseOpens, finishesWithin, LOAD_FAILURE_TEXT, tryAgain } from './loadFailure';
 
 const opened: BaggageControlDB[] = [];
 const names: string[] = [];
@@ -40,7 +40,7 @@ function unopenableDb(): BaggageControlDB {
 
 async function dbWithData(): Promise<BaggageControlDB> {
   const db = track(new BaggageControlDB(newName()));
-  await db.categories.add({ id: 'cat-clothes', createdAt: NOW, updatedAt: NOW, deletedAt: null, name: 'Clothes', order: 1 });
+  await db.categories.add({ id: 'cat-clothes', createdAt: NOW, updatedAt: NOW, deletedAt: null, name: 'Clothes', order: 1, archived: false });
   return db;
 }
 
@@ -63,6 +63,81 @@ describe('a database that fails to open', () => {
   it('is not reported when the database opens, empty or not', async () => {
     await expect(databaseOpens(track(new BaggageControlDB(newName())))).resolves.toBe(true);
     await expect(databaseOpens(await dbWithData())).resolves.toBe(true);
+  });
+});
+
+describe('a database that has not opened within 10 seconds (SPEC.md, "Friend-ready")', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A database whose open never finishes, as happens when the phone's storage never answers. */
+  const neverOpens = () => ({ open: () => new Promise<never>(() => undefined) }) as unknown as BaggageControlDB;
+  /** Settles a promise into a value the test can look at without waiting for it. */
+  function watch(promise: Promise<boolean>) {
+    const seen: { result?: boolean } = {};
+    void promise.then((value) => {
+      seen.result = value;
+    });
+    return seen;
+  }
+
+  it('waits 10 seconds', () => {
+    expect(DATABASE_OPEN_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it('is reported as not opening once 10 seconds have passed, and not before, so the error screen shows', async () => {
+    vi.useFakeTimers();
+    const seen = watch(databaseOpens(neverOpens()));
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(seen.result).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen.result).toBe(false);
+  });
+
+  it('with the real database: an IndexedDB that never answers shows the error screen after 10 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // The browser takes the request and never answers it: no success, no error.
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => ({}) as IDBOpenDBRequest);
+    const seen = watch(databaseOpens(track(new BaggageControlDB(newName()))));
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(seen.result).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen.result).toBe(false);
+  });
+
+  it('a database that opens slowly, but within 10 seconds, is fine', async () => {
+    vi.useFakeTimers();
+    const slow = { open: () => new Promise<void>((resolve) => setTimeout(resolve, 9_000)) } as unknown as BaggageControlDB;
+    const seen = watch(databaseOpens(slow));
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(seen.result).toBe(true);
+  });
+
+  it('leaves no timer running once the database has opened or failed', async () => {
+    vi.useFakeTimers();
+    await finishesWithin(Promise.resolve(), DATABASE_OPEN_TIMEOUT_MS);
+    await finishesWithin(Promise.reject(new Error('x')), DATABASE_OPEN_TIMEOUT_MS);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('an open that throws at once still counts as not opening, and never throws', async () => {
+    const throws = {
+      open: () => {
+        throw new Error('at once');
+      },
+    } as unknown as BaggageControlDB;
+    await expect(databaseOpens(throws)).resolves.toBe(false);
+  });
+
+  it('the error screen then says a backup cannot be made, once its own check has waited 10 seconds', async () => {
+    vi.useFakeTimers();
+    // Reading waits on the open, so it never finishes either.
+    const stuck = { tableFor: () => ({}), transaction: () => new Promise<never>(() => undefined) } as unknown as BaggageControlDB;
+    const seen = watch(canReadData(stuck));
+    await vi.advanceTimersByTimeAsync(DATABASE_OPEN_TIMEOUT_MS);
+    expect(seen.result).toBe(false);
+    expect(backupOffer(seen.result!)).toEqual({ showExport: false, note: LOAD_FAILURE_TEXT.cannotExport });
   });
 });
 

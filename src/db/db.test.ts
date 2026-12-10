@@ -34,7 +34,39 @@ describe('database version 2: trip tasks gain addedByHand', () => {
 
     const db = new BaggageControlDB(name);
     expect(await db.tripTasks.get('task-old')).toEqual({ ...oldTask, addedByHand: false });
-    expect(db.verno).toBe(2);
+    // Opening brings it to the latest version, 3 since the Friend-ready phase.
+    expect(db.verno).toBe(3);
+    db.close();
+  });
+});
+
+describe('database version 3: categories gain archived (rule 20)', () => {
+  it('a category stored before version 3 is upgraded with archived false, and nothing else changes', async () => {
+    const name = 'db-upgrade-test-3';
+    names.push(name);
+    // The phone as it was before the Friend-ready phase: the version 2 schema, a category without archived.
+    const before = new Dexie(name);
+    before.version(2).stores({ categories: 'id, order' });
+    const oldCategory = { id: 'cat-peptides', createdAt: NOW, updatedAt: NOW, deletedAt: null, name: 'Peptides and injection kit', order: 4 };
+    await before.table('categories').add(oldCategory);
+    before.close();
+
+    const db = new BaggageControlDB(name);
+    expect(await db.categories.get('cat-peptides')).toEqual({ ...oldCategory, archived: false });
+    expect(db.verno).toBe(3);
+    db.close();
+  });
+
+  it('keeps an archived flag that is already there', async () => {
+    const name = 'db-upgrade-test-3b';
+    names.push(name);
+    const before = new Dexie(name);
+    before.version(2).stores({ categories: 'id, order' });
+    await before.table('categories').add({ id: 'cat-a', createdAt: NOW, updatedAt: NOW, deletedAt: null, name: 'A', order: 1, archived: true });
+    before.close();
+
+    const db = new BaggageControlDB(name);
+    expect((await db.categories.get('cat-a'))?.archived).toBe(true);
     db.close();
   });
 });

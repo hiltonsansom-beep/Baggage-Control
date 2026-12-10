@@ -32,6 +32,8 @@ Added in the Housekeeping phase. The workflow is `.github/workflows/deploy.yml`.
 
 The repository and the published app must contain no personal data. The built app ships with an empty database. Personal items are loaded on the phone by importing `seed.json` through the app's import screen. `seed.json` stays out of the repository and is listed in `.gitignore`.
 
+The example list, `src/backup/starter-list.json`, is the one list that ships with the app (see "Friend-ready"). It is a general packing list with no personal data, so it is safe to keep in the public repository and to publish with the app. It is never loaded unless the user chooses it, so the database still starts empty.
+
 ## Navigation
 
 A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
@@ -51,8 +53,9 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 | Add to trip | A Removed earlier list of every line removed from the trip, one-off items and occasion items included (rule 19). Then masterfile items not on the trip, grouped by category. Search and multi-select. Includes default-off items. Also a one-off item with name and category |
 | Masterfile | All active items grouped by category, with search and filters for category and tag. Add and edit items. Archive items. Select mode for bulk edit. Archived view with restore |
 | Task library | Task templates with their tags. Add, edit, archive. Archived view with restore |
-| Settings | Manage activity tags. Export, with the date and time of the last export. Import. Storage persistence status. Version label |
-| Load error | Shown in place of the whole app, never a blank page, when the database cannot be opened or a screen fails to load its data or crashes. Says the data could not be loaded and that nothing has been changed. Try again, and Export a backup when the data can still be read (see "Load errors in Housekeeping") |
+| Settings | Manage categories: add, rename, archive and restore. Manage activity tags. Export, with the date and time of the last export. Import a backup, or use the example list in place of all data. Storage persistence status. How Baggage Control works, which reopens the welcome screen. Version label |
+| Welcome | A short series of pages explaining the app, each with an illustration, a title, one or two sentences, Next and Skip. Shown at launch on a phone with no data, and from Settings. On a phone with no data the last page offers Use the example list, Import a backup and Start empty, and otherwise only Done (see "Friend-ready") |
+| Load error | Shown in place of the whole app, never a blank page, when the database cannot be opened or has not opened within 10 seconds, or a screen fails to load its data or crashes. Says the data could not be loaded and that nothing has been changed. Try again, and Export a backup when the data can still be read (see "Load errors in Housekeeping") |
 
 ## Records
 
@@ -65,7 +68,7 @@ Every record has `id`, `createdAt`, `updatedAt` and `deletedAt` (empty unless de
 
 | Record | Fields |
 |---|---|
-| Category | name, order |
+| Category | name, order, archived |
 | Tag | name, kind (`activity` or `system`), archived |
 | MasterItem | name, categoryId, order, tagIds, defaultOn, packLast, keepInCabin, archived |
 | TaskTemplate | name, tagIds, order, archived |
@@ -104,6 +107,8 @@ Two tags are fixed and cannot be edited. `tag-flying` is active when the trip's 
 17. **Occasion date warning.** When an occasion's date falls before the trip's start date or after its end date, a warning shows on the occasion card and in the occasion form. The warning never blocks saving. It is worked out from the occasion's date and the trip's current dates and is never stored, so it updates when the trip's dates change, including after Duplicate.
 18. **Tasks added by hand.** A task added to a trip by hand, whether from the library or as a one-off, counts as touched from the moment it is added, so turning a tag or switch off never removes it. This includes a task added back after the user removed it. Tasks added by auto-fill, including those added when a tag or switch is turned on, start untouched. A task added by hand also has `addedByHand` set, so Duplicate keeps it touched (rule 8).
 19. **Restoring removed lines and tasks.** The Removed earlier list in Add to trip offers every line removed from the trip, including one-off items and occasion items, not only lines linked to the masterfile. A one-off item or an occasion item counts as removed when the user removed it (`removedByUser` is set, rule 5). A line linked to the masterfile also counts when a tag or switch turned off removed it (rule 4), as before. An occasion item is offered only while its occasion still exists, so items deleted along with an occasion (rule 16) are never offered. The Removed earlier list in Add task offers removed one-off tasks as well as library tasks. A restored line or task comes back as the same record: `deletedAt` and `removedByUser` are cleared, its tick is cleared (`packed` for a line, `done` for a task), and everything else is kept, including a line's description, quantity, note, bag and to-buy flag and a task's name and order. Restoring counts as adding by hand: a restored line is marked touched (rule 3) and a restored task is marked touched and added by hand (rule 18).
+20. **Archived categories.** A category can be archived only when it has no active master items (live and not archived). Archiving sets `archived`, never `deletedAt`, and restoring clears it, leaving everything else as it was. An archived category is hidden from every category chooser: the item editor, bulk Move on the Masterfile, the one-off forms in Add to trip and on occasions, Save to masterfile, and the category filters on the Masterfile and the Packing tab. Trip lines and archived master items keep it, so it still shows as their category on existing trips and in the Masterfile's archived view.
+21. **The welcome screen never replaces data.** Its three choices are offered only while the phone holds no data. Use the example list and Start empty write only to a phone that is still empty at that moment, checked in the same transaction as the write, and change nothing otherwise. Import a backup opens the import screen, which asks before replacing anything as usual. When the phone holds data, the welcome screen offers only Done.
 
 ## Bags and cabin warning
 
@@ -209,12 +214,26 @@ Where the sections above are silent, phase 8 builds this. It adds rule 19 and th
 
 Where the sections above are silent, the Housekeeping phase builds this. It does for a failure to load what the phase 8 error messages do for a failure to save.
 
-- **When it shows.** In place of the whole app, tab bar included, when the database cannot be opened, or a screen fails to load its data or crashes while it is showing. Without it the page would go blank. The database is checked as the app launches, because a screen waiting on a database that will not open never reports a failure, it just stays empty. A failed save, export or import is not a load error: it keeps its own message (phase 8).
+- **When it shows.** In place of the whole app, tab bar included, when the database cannot be opened or has not opened within 10 seconds of launch (see "Friend-ready"), or a screen fails to load its data or crashes while it is showing. Without it the page would go blank. The database is checked as the app launches, because a screen waiting on a database that will not open never reports a failure, it just stays empty. A failed save, export or import is not a load error: it keeps its own message (phase 8).
 - **What it says.** In plain words: the app could not load its data, and nothing has been changed. It shows no raw technical text, as phase 8 requires. Reading is all it ever does, so it writes nothing.
 - **Try again.** Always shown. It reloads the app.
 - **Export a backup.** Shown only when every record can still be read from the database. It is the same button as in Settings: the same file, the same share sheet or download, and a successful export records the last exported date as usual. When the data cannot be read, including when the database will not open, the button is not shown and the screen says that a backup cannot be made right now.
 - **Look.** Values from `src/theme.ts` only, and every control at least 44 by 44 points with an accessible name.
 - **Tests.** The logic is tested in `src/errors/loadFailure.test.ts` and `src/components/ErrorBoundary.test.ts`. There is no DOM test setup yet (see Backlog), so the screen itself is checked by hand.
+
+## Friend-ready
+
+Where the sections above are silent, the Friend-ready phase builds this. It adds rules 20 and 21. Someone other than the owner can install the app, learn how it works and start from a general list.
+
+- **The example list.** `src/backup/starter-list.json` is a starter backup in the Backup file layout: 13 categories, the two system tags, the Ski, Beach and Gym activity tags, 80 general master items and 4 task templates, with no trips. It contains no personal data and is safe to keep in the public repository. It is bundled with the app, so it works offline. It is loaded only through the existing import code (the same check and the same one-transaction write as a backup file) and passes the import check exactly as it is. Its contents are not edited by the app.
+- **Welcome screen.** Six short pages, each with an illustration, a page number ("2 of 6"), a title and one or two plain sentences in UK English, with a Next button and a Skip option. In order, the pages explain the Masterfile; how a new trip fills itself from its activity tags and the flying and crossing borders switches; packing with bags and the cabin warning; occasions and tasks; exporting backups; and a last page that has no Next or Skip. Skip closes the welcome screen. It is shown in place of the app and its tab bar.
+- **When it shows.** Automatically at launch when the phone holds no data (any record in any of the nine lists, as for the import screen) and the welcome screen has not been completed. Skip, Done and each of the three choices complete it. Completion is recorded on the phone outside the database, like the last exported date, so it is not part of the Backup file layout and an import does not change it. A How Baggage Control works button in Settings reopens it at any time.
+- **The last page.** On a phone with no data it offers three choices (rule 21). Use the example list loads the example list into the empty phone and opens the Masterfile. Import a backup opens the import screen in Settings. Start empty creates only the two system tags, Flying (`tag-flying`) and Crossing borders (`tag-borders`), and opens Settings to add categories. When the phone holds data, the last page offers only Done, which goes back to where the user was. If a choice fails, the message says why, in plain words, and the page stays open.
+- **Illustrations.** One on each page, drawn in code as an inline SVG in a simple flat style: a checklist, two luggage tags, a bag with a warning mark, a calendar, a saved file and a suitcase. They use only colours from `src/theme.ts`, following "Look": Soft Sage for the main shapes, Warm Sand, Sand Hairline and Pure White for the rest, Signature Olive only for small accents, and Muted Terracotta only for the warning mark. They contain no text, and no images, fonts or icons from outside the project. They are decorative and hidden from screen readers, which read the title and sentences. Their height on screen is `illustrationHeight` in the theme, small enough that every page fits on an iPhone screen without scrolling, the last page with its three choices included.
+- **Use the example list in Settings.** A button in the Import section, next to Import a backup, with words saying it replaces all data on the phone. It opens the import screen with the example list already chosen, so it follows the same steps from the same code as a backup file: the record counts, the offer to export the current data first when the phone holds data, and the confirmation that everything on the phone will be replaced. Cancel leaves everything as it was.
+- **Categories in Settings.** A Categories section above Tags. The active categories in order, each with its number of active items and Rename and Archive buttons, then a form to add one, then any archived categories with Restore. Names follow the rules for tag names: 1 to 30 characters, unique ignoring case and accents across every category, archived ones included. A new category goes at the end of the order: one more than the highest order of any live category, archived ones included. Renaming keeps the ID, so items and trip lines show the new name. Archiving follows rule 20: a category that still has active items is not archived, and the message says how many and suggests moving them first with Select and Move in the Masterfile. An archived item restored into an archived category comes back in that category, and the item editor then shows the category marked as archived so the item can stay in it or move.
+- **Database timeout.** If the database has not opened within 10 seconds of launch, the load error screen shows in place of the app, rather than an empty app that waits for ever. Its check for whether a backup can be made also gives up after 10 seconds, and then says that a backup cannot be made right now.
+- **Tests.** The logic is tested in `src/backup/starterList.test.ts`, `src/welcome/welcome.test.ts`, `src/welcome/illustrations.test.ts`, `src/masterfile/categoryManagement.test.ts` and `src/errors/loadFailure.test.ts`. There is no DOM test setup yet (see Backlog), so the screens themselves are checked by hand.
 
 ## Masterfile and tag behaviour
 
@@ -225,7 +244,7 @@ Where the sections above are silent, the Housekeeping phase builds this. It does
 - **Archiving.** Sets `archived`, never `deletedAt`. Restoring clears it and leaves every other field as it was. Archived items keep their tags and trip links (rule 13).
 - **Select mode.** Bulk edit covers tags and categories only: add a tag, remove a tag, or move to another category. Actions apply only to selected items that are currently on screen, so a filter never changes items out of sight. Moved items go to the end of the new category in their existing order.
 - **Tags.** Activity tags can be created, renamed and archived in Settings. A tag name must be unique ignoring case and accents, across all tags including system and archived ones. Archiving hides a tag from new choices (tagging, filtering and, later, trip setup) but items keep it, so restoring brings everything back. The two system tags are shown but cannot be edited or archived.
-- **Categories.** Created only by import. There is no category editing in the app yet (see Backlog, Make the app friend-ready).
+- **Categories.** Added, renamed, archived and restored in Settings (see "Friend-ready" and rule 20). Categories cannot be reordered in the app yet (see Backlog).
 
 ## Storage, offline and updates
 
@@ -243,7 +262,7 @@ Where the sections above are silent, the Housekeeping phase builds this. It does
 - Before an import replaces data, the app offers to export a backup of the current data first. The user can decline.
 - Missing `createdAt`, `updatedAt` or `deletedAt` fields are filled on import. Missing IDs in records that reference each other are an error.
 - A trip task without `addedByHand` is read as `false` on import.
-- When the database is empty on first launch, the Masterfile tab shows an import prompt.
+- When the database is empty on first launch, the welcome screen shows first (see "Friend-ready"), and the Masterfile tab shows an import prompt while the phone holds no data.
 
 ## Backup file layout
 
@@ -251,7 +270,7 @@ Where the sections above are silent, the Housekeeping phase builds this. It does
 
 - Top-level fields are `format`, always `"packing-app-backup"`, and `version`, the number `1`. Then nine lists, always present even when empty: `categories`, `tags`, `masterItems`, `taskTemplates`, `trips`, `bags`, `tripItems`, `occasions` and `tripTasks`.
 - Each record carries the fields listed for it under Records, plus `id`.
-- `categories` records have `id`, `name` and `order`.
+- `categories` records have `id`, `name`, `order` and `archived`. `seed.json` and the example list have no `archived` field on categories, and nor do files exported before the Friend-ready phase, so a missing `archived` is treated as `false`. Adding it does not change the format: `version` stays `1`.
 - `tags` records have `id`, `name` and `kind` (`"system"` or `"activity"`). `seed.json` has no `archived` field on tags, so a missing `archived` is treated as `false`.
 - `masterItems` records have `id`, `name`, `categoryId`, `order`, `tagIds`, `defaultOn`, `packLast`, `keepInCabin` and `archived`.
 - `taskTemplates` records have `id`, `name`, `tagIds`, `order` and `archived`.
@@ -284,7 +303,7 @@ One fixed light theme with a standard text size. Touch targets at least 44 by 44
 
 - **Typography.** Manrope throughout, bundled in `src/fonts/` (Latin and Latin Extended) so it works offline. Never loaded from Google Fonts or any other third-party host.
 - **Voice.** Sophisticated, organised, reassuring, subtly witty. Like a stylish friend who travels often: an occasional dry line, never a joke in every message, and never at the cost of clarity in warnings or errors.
-- **Where it lives.** All colours, fonts, radii, spacing, border widths and other sizes are in `src/theme.ts`. Nothing else hard-codes them. The only literals left in the styles are structural: 0, 100%, the 1px box that hides a visually-hidden control, and the data-driven width of a progress bar.
+- **Where it lives.** All colours, fonts, radii, spacing, border widths and other sizes are in `src/theme.ts`. Nothing else hard-codes them. The only literals left in the styles are structural: 0, 100%, the 1px box that hides a visually-hidden control, and the data-driven width of a progress bar. The welcome screen's illustrations are drawn in their own SVG coordinates (the `viewBox`), which are not sizes on screen; their colours and their size on screen come from the theme.
 
 ## Phases
 
@@ -303,6 +322,7 @@ Build one phase per session. Stop at the end of the phase, commit, and describe 
 | 7b | Bulk actions on the Packing tab: select mode with Remove and Move to bag, removing a whole category group, and Undo | Select lines and remove them, then Undo. Move lines to the Cabin bag. Remove a whole category group, then Undo | Built |
 | 8 | Restoring removed lines and tasks (rule 19), the last exported line in Settings, touch targets, empty states, error messages, final pass. Run `npm audit`: the report says which packages the warnings come from and whether any reach the published app, and only warnings that can be fixed without breaking changes are fixed | Use it for a real trip | Built |
 | Housekeeping | A test gate in the GitHub Actions workflow (tests before every deploy, and a pull request runs tests and the build without deploying), an error screen in place of a blank page when the database cannot be opened or a screen fails to load or crashes, and version 1.0.0 with the rule that every change merged into main raises the version | Settings reads Version 1.0.0 followed by the commit hash, and a phone on the old version shows the update banner | Built |
+| Friend-ready | The example list bundled with the app; the welcome screen with its illustrations, shown at launch on a phone with no data and from Settings, with Use the example list, Import a backup and Start empty on its last page only while the phone holds no data (rule 21); Use the example list in the Import section of Settings; adding, renaming, archiving and restoring categories in Settings, with archived categories hidden from every category chooser (rule 20); a 10-second database open timeout; version 1.1.0 | Settings reads Version 1.1.0. In a Safari tab, see the welcome screen, Start empty, then load the example list from Settings. In the home-screen app, reopen the welcome screen and see only Done. Add, rename, archive and restore a test category | Built |
 
 ## Working rules
 
@@ -315,8 +335,10 @@ Sharing, other travellers, weight tracking, photos, return-trip mode, usage summ
 
 ## Backlog
 
-**Make the app friend-ready.** Two parts. First, a generic starter backup file in the Backup file layout, with the categories, tags and starter tasks and a general item list with no personal items, so someone else can import it and start from there. Second, adding, renaming and archiving categories on the phone.
-
 Weather forecast display, weather-driven items, nights-based quantities, manual reordering, departure reminders, item photos, default bag placement, today highlight on occasions, sync between devices, check for new masterfile items when duplicating, bulk edit of flags (default on, pack last, keep in cabin) in select mode, recently deleted trips with a restore action, screen tests with a DOM test setup.
 
 Swipe left to remove a line on the Packing tab
+
+Reorder categories
+
+Merge the example list into existing data instead of replacing it

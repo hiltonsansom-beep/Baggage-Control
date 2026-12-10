@@ -91,7 +91,7 @@ describe('a save that fails', () => {
 
     it('turns the database’s own error for a clashing record into plain words', async () => {
       db = new BaggageControlDB('errors-test-1');
-      const category = { id: 'cat-1', createdAt: NOW, updatedAt: NOW, deletedAt: null, name: 'Clothes', order: 1 };
+      const category = { id: 'cat-1', createdAt: NOW, updatedAt: NOW, deletedAt: null, name: 'Clothes', order: 1, archived: false };
       await db.categories.add(category);
       const error = await db.categories.add(category).catch((e: unknown) => e);
       expect(String(error)).toMatch(/ConstraintError/); // the raw error is technical…

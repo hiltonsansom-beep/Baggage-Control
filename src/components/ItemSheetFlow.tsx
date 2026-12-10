@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { db } from '../db/db';
 import type { Bag, Category, Tag, Trip, TripItem } from '../db/types';
+import { choosableCategories } from '../masterfile/categoryManagement';
 import { emptyDraft } from '../masterfile/edit';
 import { selectableTags } from '../masterfile/tagManagement';
 import { isLive, liveContext } from '../rules/context';
@@ -34,18 +35,20 @@ export function ItemSheetFlow({
   onClose: () => void;
 }) {
   const [step, setStep] = useState<'item' | 'save'>('item');
-  const liveCategories = categories.filter(isLive).sort((a, b) => a.order - b.order);
-  const categoryName = liveCategories.find((c) => c.id === item.categoryId)?.name ?? 'No category';
+  // The line keeps its category even when it is archived (rule 20), so its name still shows.
+  const categoryName = categories.find((c) => c.id === item.categoryId && isLive(c))?.name ?? 'No category';
+  // Save to masterfile offers only categories that are not archived (rule 20).
+  const choosable = choosableCategories(categories);
 
   if (step === 'save') {
     return (
       <ItemEditor
         item={null}
-        categories={liveCategories}
+        categories={choosable}
         tags={selectableTags([...tags])}
         defaultCategoryId={item.categoryId}
         initialDraft={{
-          ...emptyDraft(liveCategories.some((c) => c.id === item.categoryId) ? item.categoryId : (liveCategories[0]?.id ?? '')),
+          ...emptyDraft(choosable.some((c) => c.id === item.categoryId) ? item.categoryId : (choosable[0]?.id ?? '')),
           name: item.name,
         }}
         title="Save to masterfile"

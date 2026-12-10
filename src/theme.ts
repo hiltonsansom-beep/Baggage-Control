@@ -63,10 +63,11 @@ export const theme = {
   sheetMaxHeightDynamic: '90dvh', // follows the iPhone's address bar, so a sheet is never taller than the screen
   letterSpacingHeading: '-0.02em',
   touchTarget: '44px',
+  illustrationHeight: '112px', // welcome screen pictures: small enough that every page fits an iPhone screen
 } as const;
 
 export function applyTheme(root: HTMLElement = document.documentElement): void {
-  const { color, font, radius, space, shadow, border, focusOffset, sheetMaxHeight, sheetMaxHeightDynamic, letterSpacingHeading, touchTarget } = theme;
+  const { color, font, radius, space, shadow, border, focusOffset, sheetMaxHeight, sheetMaxHeightDynamic, letterSpacingHeading, touchTarget, illustrationHeight } = theme;
   const vars: Record<string, string> = {
     '--color-background': color.background,
     '--color-surface': color.surface,
@@ -102,6 +103,7 @@ export function applyTheme(root: HTMLElement = document.documentElement): void {
     '--sheet-max-height-dynamic': sheetMaxHeightDynamic,
     '--letter-spacing-heading': letterSpacingHeading,
     '--touch-target': touchTarget,
+    '--illustration-height': illustrationHeight,
   };
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 }

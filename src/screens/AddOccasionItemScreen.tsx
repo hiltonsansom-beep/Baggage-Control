@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Sheet } from '../components/Sheet';
 import { db } from '../db/db';
 import type { Category, MasterItem, Occasion } from '../db/types';
+import { choosableCategories } from '../masterfile/categoryManagement';
 import { MAX_NAME_LENGTH } from '../masterfile/edit';
 import { activeItems, filterItems, groupByCategory, NO_FILTER } from '../masterfile/filter';
 import { validateOneOff } from '../rules/addToTrip';
@@ -100,7 +101,7 @@ export function AddOccasionItemScreen({ tripId, occasionId, go }: { tripId: stri
         <OccasionItemSheet
           occasion={occasion}
           master={picking.master}
-          categories={categories}
+          categories={choosableCategories(categories)}
           onAdded={(text) => {
             setPicking(null);
             setNotice(text);

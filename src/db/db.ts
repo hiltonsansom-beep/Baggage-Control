@@ -54,6 +54,18 @@ export class BaggageControlDB extends Dexie {
             if (task.addedByHand === undefined) task.addedByHand = false;
           }),
       );
+    // Version 3 (Friend-ready): categories gain `archived` (rule 20). No index
+    // changes. Categories stored before it have none, which means not archived.
+    this.version(3)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('categories')
+          .toCollection()
+          .modify((category: Partial<Category>) => {
+            if (category.archived === undefined) category.archived = false;
+          }),
+      );
   }
 
   /** The Dexie table for each backup list name. */

@@ -8,6 +8,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { Sheet } from '../components/Sheet';
 import { db } from '../db/db';
+import { choosableCategories } from '../masterfile/categoryManagement';
 import { MAX_NAME_LENGTH } from '../masterfile/edit';
 import { addableMasterItems, addToTripView, removedLines, validateOneOff, type RemovedEntry } from '../rules/addToTrip';
 import { isLive, liveContext } from '../rules/context';
@@ -188,7 +189,7 @@ export function AddToTripScreen({ tripId, go }: { tripId: string; go: (route: Tr
       {oneOffOpen && (
         <OneOffSheet
           tripId={trip.id}
-          categories={categories}
+          categories={choosableCategories(categories)}
           onAdded={(name) => {
             setOneOffOpen(false);
             setNotice({ text: `Added “${name}” to the trip as a one-off.`, problem: false });
