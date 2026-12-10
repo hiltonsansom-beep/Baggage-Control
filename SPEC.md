@@ -16,7 +16,17 @@ This file is the source of truth for every build session. Update it when a decis
 - Dexie over IndexedDB for storage
 - vite-plugin-pwa for the manifest, home-screen icon and offline files
 - Vitest for tests of the rule logic
-- Hosted on GitHub Pages from a public repository, deployed with GitHub Actions
+- Hosted on GitHub Pages from a public repository, deployed with GitHub Actions, and only after every test passes (see "Checks and deployment")
+
+## Checks and deployment
+
+Added in the Housekeeping phase. The workflow is `.github/workflows/deploy.yml`.
+
+- **Push to main.** The workflow runs `npm ci` and `npm test` first. Only if every test passes does it build and deploy to GitHub Pages. If a test fails, nothing is built or deployed and the published app stays as it was.
+- **Pull request into main.** The workflow runs `npm ci`, `npm test` and `npm run build`, and never deploys. The pull request shows a pass or a fail before it is merged.
+- **Run by hand.** Running the workflow from the Actions tab follows the push path: tests first, then build and deploy.
+- **Node.** The workflow uses Node 22. Changing it is a decision for this file.
+- **One deployment at a time.** A newer deployment replaces one still waiting. Pull request checks never wait on a deployment and never replace one.
 
 ## Privacy rule
 
@@ -42,6 +52,7 @@ A bottom bar with four tabs, Trips, Masterfile, Task library and Settings.
 | Masterfile | All active items grouped by category, with search and filters for category and tag. Add and edit items. Archive items. Select mode for bulk edit. Archived view with restore |
 | Task library | Task templates with their tags. Add, edit, archive. Archived view with restore |
 | Settings | Manage activity tags. Export, with the date and time of the last export. Import. Storage persistence status. Version label |
+| Load error | Shown in place of the whole app, never a blank page, when the database cannot be opened or a screen fails to load its data or crashes. Says the data could not be loaded and that nothing has been changed. Try again, and Export a backup when the data can still be read (see "Load errors in Housekeeping") |
 
 ## Records
 
@@ -167,7 +178,7 @@ Where the sections above are silent, phase 7 builds this.
 - **Export.** In Settings. The file holds all nine lists in the Backup file layout, every record as stored, deleted ones included, as JSON indented by two spaces. The date in the file name is today's date on the phone. Where the phone can share files, the share sheet opens with the file, so iPhone offers Save to Files. Otherwise the file downloads. When the export finishes, a message gives the file name and the number of records. Closing the share sheet without choosing anything saves nothing and says so.
 - **Import screen.** An Import button in Settings opens a full import screen, with a button back to Settings. When the phone has no data, the Masterfile tab shows the same import flow in place. Both use the same import code. The steps: choose a file. If it cannot be read or is not a valid backup, say why and offer to choose another. Otherwise show the file name and the record counts for each list. If the phone holds any data, offer to export it first, with Export current data and Skip. Then ask for confirmation, saying that everything on the phone will be replaced and that this cannot be undone. Cancel leaves everything as it was. The import is one transaction, so a failed import leaves the phone's data unchanged. The result shows the counts imported. When the phone holds no data, the export offer is skipped, as there is nothing to export.
 - **Update banner.** When a new version is waiting, a small banner at the top of the screen says so, with a Reload button. It stays until tapped. Tapping it switches to the new version and reloads. The app never reloads by itself, even if the new version takes control some other way. Fully closing and reopening the app also loads a waiting version, as for any web app.
-- **Version label.** Under the Settings title, for example "Version 0.7.0 · abc1234": the `package.json` version and the short hash of the commit the app was built from.
+- **Version label.** Under the Settings title, for example "Version 1.0.0 · abc1234": the `package.json` version and the short hash of the commit the app was built from.
 
 ## Bulk actions on the Packing tab in phase 7b
 
@@ -193,6 +204,17 @@ Where the sections above are silent, phase 8 builds this. It adds rule 19 and th
 - **Empty states.** Every list shows a short message, in the voice described under Look, when it has nothing to show: no trips, no upcoming trips, an empty trip, no occasions, an occasion with no items, no tasks, no bags beyond On me, no activity tags, an empty Task library, no archived items, no archived templates, nothing removed earlier (in Add to trip and in Add task), a masterfile or library with nothing left to add, and a search or filter that finds nothing.
 - **Error messages.** Every save, export and import that fails shows a message in plain words and leaves the data unchanged. Each save is one database transaction, so a failure part-way writes nothing, and an export builds its file before anything is shared. A full phone is reported as storage being full, with a suggestion to export a backup. The one exception is an export that fails because the phone is full: it suggests freeing up space instead. A message already written for a known problem, such as "This trip no longer exists.", is shown as it is. Any other failure says that something went wrong and that nothing was changed. No message shows raw technical text.
 - **Touch targets and labels.** Every control is at least 44 by 44 points and has an accessible name. A button repeated down a list, such as Restore, Rename or Archive, names the item it acts on.
+
+## Load errors in Housekeeping
+
+Where the sections above are silent, the Housekeeping phase builds this. It does for a failure to load what the phase 8 error messages do for a failure to save.
+
+- **When it shows.** In place of the whole app, tab bar included, when the database cannot be opened, or a screen fails to load its data or crashes while it is showing. Without it the page would go blank. The database is checked as the app launches, because a screen waiting on a database that will not open never reports a failure, it just stays empty. A failed save, export or import is not a load error: it keeps its own message (phase 8).
+- **What it says.** In plain words: the app could not load its data, and nothing has been changed. It shows no raw technical text, as phase 8 requires. Reading is all it ever does, so it writes nothing.
+- **Try again.** Always shown. It reloads the app.
+- **Export a backup.** Shown only when every record can still be read from the database. It is the same button as in Settings: the same file, the same share sheet or download, and a successful export records the last exported date as usual. When the data cannot be read, including when the database will not open, the button is not shown and the screen says that a backup cannot be made right now.
+- **Look.** Values from `src/theme.ts` only, and every control at least 44 by 44 points with an accessible name.
+- **Tests.** The logic is tested in `src/errors/loadFailure.test.ts` and `src/components/ErrorBoundary.test.ts`. There is no DOM test setup yet (see Backlog), so the screen itself is checked by hand.
 
 ## Masterfile and tag behaviour
 
@@ -280,6 +302,12 @@ Build one phase per session. Stop at the end of the phase, commit, and describe 
 | 7 | Export, full import screen, update banner, a version label in Settings, so an update can be confirmed at a glance | Export, delete the app, reinstall and restore | Built |
 | 7b | Bulk actions on the Packing tab: select mode with Remove and Move to bag, removing a whole category group, and Undo | Select lines and remove them, then Undo. Move lines to the Cabin bag. Remove a whole category group, then Undo | Built |
 | 8 | Restoring removed lines and tasks (rule 19), the last exported line in Settings, touch targets, empty states, error messages, final pass. Run `npm audit`: the report says which packages the warnings come from and whether any reach the published app, and only warnings that can be fixed without breaking changes are fixed | Use it for a real trip | Built |
+| Housekeeping | A test gate in the GitHub Actions workflow (tests before every deploy, and a pull request runs tests and the build without deploying), an error screen in place of a blank page when the database cannot be opened or a screen fails to load or crashes, and version 1.0.0 with the rule that every change merged into main raises the version | Settings reads Version 1.0.0 followed by the commit hash, and a phone on the old version shows the update banner | Built |
+
+## Working rules
+
+- **Version.** Every change merged into main raises the version in `package.json`: the middle number for a new feature, the last number for a fix. For example, 1.0.0 becomes 1.1.0 for a feature and 1.0.1 for a fix. `package-lock.json` carries the same version, so change both together (`npm version <number> --no-git-tag-version` does). The Settings version label shows the result, so an update can be confirmed at a glance.
+- **Tests.** Every change merged into main passes `npm test` and `npm run build` first. The workflow enforces this (see "Checks and deployment").
 
 ## Out of scope
 
