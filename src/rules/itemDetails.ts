@@ -1,4 +1,4 @@
-// The trip item sheet (SPEC.md, Screens): quantity, bag, to buy and note.
+// The trip item sheet (SPEC.md, Screens): quantity, bag, category, to buy and note.
 // Rule 6: quantity defaults to 1.
 
 export const MAX_QUANTITY = 999;
@@ -19,6 +19,11 @@ export interface ItemDetails {
   bagId: string | null;
   toBuy: boolean;
   note: string;
+  /**
+   * The line's category (rule 22). Left out when the sheet is not changing it.
+   * A different category marks the line touched (rule 3).
+   */
+  categoryId?: string;
   /**
    * An occasion item's free-text description, such as colour and brand. Only
    * applied to occasion items. Changing it does not make the line touched (rule 3).

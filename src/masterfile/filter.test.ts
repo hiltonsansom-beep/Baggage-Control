@@ -91,10 +91,11 @@ describe('Masterfile filters combined', () => {
 });
 
 describe('Masterfile grouping', () => {
-  it('groups by category in category order, items in item order', () => {
+  it('groups by category in category order, items in alphabetical order (rule 23)', () => {
     const groups = groupByCategory(categories, active);
     expect(groups.map((g) => g.category.name)).toEqual(['Clothes', 'Wash bag', 'Documents']);
-    expect(groups[0].items.map((i) => i.name)).toEqual(['T-shirt', 'Ski socks', 'Sunglasses', 'Swimsuit', 'Umbrella']);
+    expect(groups[0].items.map((i) => i.name)).toEqual(['Ski socks', 'Sunglasses', 'Swimsuit', 'T-shirt', 'Umbrella']);
+    expect(groups[2].items.map((i) => i.name)).toEqual(['Boarding pass', 'Passport']);
   });
 
   it('follows the category order, not the order the categories were listed in', () => {
@@ -104,9 +105,16 @@ describe('Masterfile grouping', () => {
     expect(groupByCategory(reordered, active)[0].category.id).toBe('cat-docs');
   });
 
-  it('breaks ties on item order by name', () => {
-    const tied = active.filter((i) => i.categoryId === 'cat-clothes').map((i) => ({ ...i, order: 1 }));
-    expect(groupByCategory(categories, tied)[0].items.map((i) => i.name)).toEqual([
+  it('ignores the order field: the order items are stored in decides nothing', () => {
+    const reversed = active.map((i) => ({ ...i, order: 100 - i.order }));
+    expect(groupByCategory(categories, reversed)[0].items.map((i) => i.name)).toEqual([
+      'Ski socks',
+      'Sunglasses',
+      'Swimsuit',
+      'T-shirt',
+      'Umbrella',
+    ]);
+    expect(groupByCategory(categories, [...active].reverse())[0].items.map((i) => i.name)).toEqual([
       'Ski socks',
       'Sunglasses',
       'Swimsuit',

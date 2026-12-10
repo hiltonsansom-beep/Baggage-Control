@@ -24,6 +24,7 @@ describe('rule 3: touched trip items', () => {
   it.each([
     ['quantity', { quantity: 3 }],
     ['bag', { bagId: 'bag-1' }],
+    ['category', { categoryId: 'cat-docs' }],
     ['note', { note: 'The blue one' }],
     ['to-buy flag', { toBuy: true }],
   ])('becomes touched when its %s changes', (_label, patch) => {

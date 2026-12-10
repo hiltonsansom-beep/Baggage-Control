@@ -1,8 +1,8 @@
 // Bulk edit (select mode): tags and categories only. Each function returns
 // only the items that actually change, so callers write nothing for the rest.
 import type { MasterItem } from '../db/types';
-import { compareItems } from './filter';
 import { nextOrder } from './edit';
+import { sortByName } from './itemOrder';
 
 export function addTagToItems(
   items: readonly MasterItem[],
@@ -27,8 +27,9 @@ export function removeTagFromItems(
 }
 
 /**
- * Moves the selected items to the end of another category, keeping their order
- * relative to each other. Items already in that category stay where they are.
+ * Moves the selected items to the end of another category: they take the next
+ * free `order` values there, in alphabetical order (rule 23). Items already in
+ * that category stay where they are.
  */
 export function moveItemsToCategory(
   items: readonly MasterItem[],
@@ -36,9 +37,7 @@ export function moveItemsToCategory(
   categoryId: string,
   now: string,
 ): MasterItem[] {
-  const moving = items
-    .filter((i) => selectedIds.has(i.id) && i.categoryId !== categoryId)
-    .sort(compareItems);
+  const moving = sortByName(items.filter((i) => selectedIds.has(i.id) && i.categoryId !== categoryId));
   let order = nextOrder(items, categoryId);
   return moving.map((i) => ({ ...i, categoryId, order: order++, updatedAt: now }));
 }

@@ -13,6 +13,7 @@ import {
   restoreRemovedLines,
   validateOneOff,
 } from '../rules/addToTrip';
+import { masterItemToOfferMove } from '../rules/categoryChange';
 import { isLive, type RuleContext } from '../rules/context';
 import { MAX_QUANTITY, QUANTITY_MESSAGE, type ItemDetails } from '../rules/itemDetails';
 import { removeTripItem } from '../rules/packingBulk';
@@ -34,9 +35,11 @@ export async function setItemPacked(db: BaggageControlDB, itemId: string, packed
 }
 
 /**
- * Saves the item sheet. The line becomes touched only if quantity, bag, to buy or
- * note really changed (rule 3). An occasion item's description is saved too, but
- * does not count as touching it.
+ * Saves the item sheet. The line becomes touched only if quantity, bag, category,
+ * to buy or note really changed (rule 3). An occasion item's description is saved
+ * too, but does not count as touching it. A different category (rule 22) changes
+ * this line only, and must be one that is not archived (rule 20). It is saved in
+ * the same transaction as everything else on the sheet.
  */
 export async function saveItemDetails(
   db: BaggageControlDB,
@@ -47,8 +50,13 @@ export async function saveItemDetails(
   if (!Number.isInteger(details.quantity) || details.quantity < 1 || details.quantity > MAX_QUANTITY) {
     throw new Error(QUANTITY_MESSAGE);
   }
-  return db.transaction('rw', [db.tripItems, db.bags], async () => {
+  return db.transaction('rw', [db.tripItems, db.bags, db.categories], async () => {
     const item = await liveLine(db, itemId);
+    const categoryChanged = details.categoryId !== undefined && details.categoryId !== item.categoryId;
+    if (categoryChanged) {
+      const choosable = choosableCategories(await db.categories.toArray());
+      if (!choosable.some((c) => c.id === details.categoryId)) throw new Error('Choose a category.');
+    }
     if (details.bagId !== null && details.bagId !== item.bagId) {
       const bag = await db.bags.get(details.bagId);
       if (!bag || !isLive(bag) || bag.tripId !== item.tripId) throw new Error('That bag is no longer on this trip.');
@@ -60,6 +68,7 @@ export async function saveItemDetails(
         bagId: details.bagId,
         toBuy: details.toBuy,
         note: details.note.trim(),
+        ...(categoryChanged ? { categoryId: details.categoryId } : {}),
         // Only an occasion item has a description. A generic line never gets one.
         ...(item.occasionId !== null && details.description !== undefined ? { occasionDescription: details.description.trim() } : {}),
       },
@@ -68,6 +77,17 @@ export async function saveItemDetails(
     if (next !== item) await db.tripItems.put(next);
     return next;
   });
+}
+
+/**
+ * Rule 22: the master item to ask about after a line's category changed to
+ * `categoryId`, or null when the question is not asked (see masterItemToOfferMove).
+ * Read after the change is saved, so it reflects the masterfile as it is now.
+ */
+export async function masterItemToOffer(db: BaggageControlDB, itemId: string, categoryId: string): Promise<MasterItem | null> {
+  const item = await db.tripItems.get(itemId);
+  if (!item || !isLive(item) || item.masterItemId === null) return null;
+  return masterItemToOfferMove(item, await db.masterItems.get(item.masterItemId), categoryId);
 }
 
 /** Rule 5: sets deletedAt and removedByUser. Add to trip can bring the line back. */

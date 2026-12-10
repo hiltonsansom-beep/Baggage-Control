@@ -47,12 +47,13 @@ describe('bulk edit: remove a tag', () => {
 });
 
 describe('bulk edit: move to another category', () => {
-  it('moves selected items to the end of the category, in their existing order', () => {
-    // Documents already has Passport (1) and Boarding pass (2).
-    const changed = moveItemsToCategory(masterItems, ids('item-swimsuit', 'item-ski-socks'), 'cat-docs', LATER);
+  it('moves selected items to the end of the category, taking the next free order values in alphabetical order (rule 23)', () => {
+    // Documents already has Passport (1) and Boarding pass (2). T-shirt has a lower order than
+    // Swimsuit in Clothes, but Swimsuit comes first alphabetically, so it takes 3.
+    const changed = moveItemsToCategory(masterItems, ids('item-tshirt', 'item-swimsuit'), 'cat-docs', LATER);
     expect(changed.map((i) => [i.name, i.categoryId, i.order])).toEqual([
-      ['Ski socks', 'cat-docs', 3],
-      ['Swimsuit', 'cat-docs', 4],
+      ['Swimsuit', 'cat-docs', 3],
+      ['T-shirt', 'cat-docs', 4],
     ]);
     expect(changed.every((i) => i.updatedAt === LATER)).toBe(true);
   });

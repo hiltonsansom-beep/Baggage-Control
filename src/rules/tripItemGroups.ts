@@ -1,11 +1,12 @@
-// Groups a trip's items by category, in category order. Within a category,
-// items follow master item order, with one-offs at the end in alphabetical
-// order (SPEC.md, Packing tab behaviour). Lines that tie on all of that, such as
-// a generic shirt and the shirts for an occasion, keep a steady order: the
+// Groups a trip's items by category, in category order, and puts every group of
+// lines on the Packing tab in alphabetical order by name (SPEC.md, rule 23).
+// Lines that match on name, such as a generic shirt and the shirts for an
+// occasion, keep a steady order: lines of one master item stay together, the
 // generic line first, then occasion lines by occasion date and time, then by
 // description (SPEC.md, "Occasions in phase 5").
-import type { Category, MasterItem, Occasion, TripItem } from '../db/types';
+import type { Category, Occasion, TripItem } from '../db/types';
 import { NO_CATEGORY } from '../masterfile/filter';
+import { compareIds, compareNames, sortByName } from '../masterfile/itemOrder';
 import { isLive } from './context';
 import { sortOccasions } from './occasions';
 
@@ -14,34 +15,37 @@ export interface TripItemGroup {
   items: TripItem[];
 }
 
+/**
+ * Rule 23: a copy of the lines in alphabetical order by name, one-offs and
+ * occasion items mixed in. It does not look at categories, so a group that gathers
+ * lines from several of them (Pack last, Unassigned, a bag) is in name order
+ * across all of them. `occasions` orders occasion items that share a name.
+ */
+export function sortTripItems(items: readonly TripItem[], occasions: readonly Occasion[] = []): TripItem[] {
+  const occasionRank = new Map(sortOccasions(occasions).map((o, index) => [o.id, index]));
+  const rank = (i: TripItem) => (i.occasionId === null ? -1 : (occasionRank.get(i.occasionId) ?? Number.MAX_SAFE_INTEGER));
+  return sortByName(
+    items,
+    (a, b) =>
+      compareIds(a.masterItemId ?? '', b.masterItemId ?? '') ||
+      Math.sign(rank(a) - rank(b)) ||
+      compareNames(a.occasionDescription, b.occasionDescription),
+  );
+}
+
 export function groupTripItems(
   categories: readonly Category[],
   tripItems: readonly TripItem[],
-  masterItems: readonly MasterItem[],
   occasions: readonly Occasion[] = [],
 ): TripItemGroup[] {
-  const masterOrder = new Map(masterItems.map((m) => [m.id, m.order]));
-  const occasionRank = new Map(sortOccasions(occasions).map((o, index) => [o.id, index]));
-  const rank = (i: TripItem) => (i.occasionId === null ? -1 : (occasionRank.get(i.occasionId) ?? Number.MAX_SAFE_INTEGER));
-  const tieBreak = (a: TripItem, b: TripItem) =>
-    Math.sign(rank(a) - rank(b)) || a.occasionDescription.localeCompare(b.occasionDescription) || a.id.localeCompare(b.id);
-  const compare = (a: TripItem, b: TripItem) => {
-    const oa = a.masterItemId === null ? undefined : masterOrder.get(a.masterItemId);
-    const ob = b.masterItemId === null ? undefined : masterOrder.get(b.masterItemId);
-    if (oa !== undefined && ob !== undefined) return oa - ob || a.name.localeCompare(b.name) || tieBreak(a, b);
-    if (oa !== undefined) return -1;
-    if (ob !== undefined) return 1;
-    return a.name.localeCompare(b.name) || tieBreak(a, b);
-  };
-
   const live = tripItems.filter(isLive);
   const liveCategories = categories.filter(isLive).sort((a, b) => a.order - b.order);
   const known = new Set(liveCategories.map((c) => c.id));
   const groups: TripItemGroup[] = liveCategories.map((category) => ({
     category,
-    items: live.filter((i) => i.categoryId === category.id).sort(compare),
+    items: sortTripItems(live.filter((i) => i.categoryId === category.id), occasions),
   }));
-  const orphans = live.filter((i) => !known.has(i.categoryId)).sort(compare);
+  const orphans = sortTripItems(live.filter((i) => !known.has(i.categoryId)), occasions);
   if (orphans.length > 0) groups.push({ category: NO_CATEGORY, items: orphans });
   return groups.filter((g) => g.items.length > 0);
 }
