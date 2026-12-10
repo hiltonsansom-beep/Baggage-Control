@@ -10,6 +10,7 @@ import {
   validateTemplateDraft,
   type TaskTemplateDraft,
 } from '../rules/taskTemplates';
+import { saveFailureMessage } from '../storage/errors';
 import { Sheet } from './Sheet';
 
 export function TaskTemplateSheet({
@@ -45,7 +46,7 @@ export function TaskTemplateSheet({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

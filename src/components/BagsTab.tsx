@@ -8,6 +8,7 @@ import type { Bag, BagKind, Trip, TripItem } from '../db/types';
 import { BAG_KIND_LABEL, BAG_KINDS, bagItemCount, MAX_BAG_NAME_LENGTH, validateBagName } from '../rules/bagEdit';
 import { bagWarningCount } from '../rules/cabin';
 import { liveContext } from '../rules/context';
+import { saveFailureMessage } from '../storage/errors';
 import { plural } from '../trips/format';
 import { addBag, deleteBag, saveBag, type BagInput } from '../trips/bagStore';
 import { Sheet } from './Sheet';
@@ -49,6 +50,9 @@ export function BagsTab({ trip, bags, items }: { trip: Trip; bags: Bag[]; items:
           );
         })}
       </ul>
+      {bags.every((bag) => bag.isOnMe) && (
+        <p className="muted">Only On me so far. Add a bag, such as a Cabin bag or a Suitcase, to sort what goes where.</p>
+      )}
       <p className="muted small">On a flying trip, an item marked keep in cabin gets a warning when it sits in a hold bag.</p>
 
       {editor?.mode === 'add' && (
@@ -116,7 +120,7 @@ function BagSheet({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

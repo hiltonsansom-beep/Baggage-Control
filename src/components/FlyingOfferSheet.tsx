@@ -3,6 +3,7 @@
 // off offers to remove empty cabin and hold bags. Closing the sheet declines.
 import { useState } from 'react';
 import type { FlyingOffer } from '../rules/flyingBags';
+import { saveFailureMessage } from '../storage/errors';
 import { Sheet } from './Sheet';
 
 export function FlyingOfferSheet({
@@ -24,7 +25,7 @@ export function FlyingOfferSheet({
     try {
       await onAccept();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

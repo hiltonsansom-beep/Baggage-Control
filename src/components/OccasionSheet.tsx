@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { draftFromOccasion, emptyOccasionDraft, MAX_OCCASION_NAME_LENGTH, validateOccasionDraft, type OccasionDraft } from '../rules/occasions';
 import type { Occasion, Trip } from '../db/types';
+import { saveFailureMessage } from '../storage/errors';
 import { occasionDateWarningText, plural } from '../trips/format';
 import { Sheet } from './Sheet';
 
@@ -40,7 +41,7 @@ export function OccasionSheet({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

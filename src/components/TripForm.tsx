@@ -1,6 +1,7 @@
 // The form shared by New trip and Edit trip.
 import { useState } from 'react';
 import type { Tag } from '../db/types';
+import { saveFailureMessage } from '../storage/errors';
 import { validateTripDraft, withStartDate, type TripDraft } from '../trips/draft';
 
 export function TripForm({
@@ -43,7 +44,7 @@ export function TripForm({
     try {
       await onSubmit(draft);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

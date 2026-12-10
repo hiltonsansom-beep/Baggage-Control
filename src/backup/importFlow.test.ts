@@ -88,13 +88,30 @@ describe('import screen: reporting the result', () => {
     expect(importFlow(importing, { type: 'importSucceeded' })).toEqual({ step: 'done', counts: valid.counts });
   });
 
-  it('reports a failure, saying the data on the phone is unchanged', () => {
-    const failed = importFlow(importing, { type: 'importFailed', error: 'ConstraintError' });
+  it('reports a failure in plain words, saying the data on the phone is unchanged, and shows no technical text', () => {
+    const failed = importFlow(importing, { type: 'importFailed', error: new DOMException('Key already exists', 'ConstraintError') });
     expect(failed).toMatchObject({ step: 'failed' });
     if (failed.step === 'failed') {
       expect(failed.message).toContain('the data on this phone is unchanged');
-      expect(failed.message).toContain('ConstraintError');
+      expect(failed.message).not.toContain('ConstraintError');
+      expect(failed.message).not.toContain('Key already exists');
     }
+  });
+
+  it('reports a full phone as storage being full, with a suggestion to export a backup, and says the data is unchanged', () => {
+    const failed = importFlow(importing, { type: 'importFailed', error: new DOMException('The quota has been exceeded.', 'QuotaExceededError') });
+    expect(failed.step).toBe('failed');
+    if (failed.step === 'failed') {
+      expect(failed.message).toContain('storage is full');
+      expect(failed.message).toContain('export a backup');
+      expect(failed.message).toContain('the data on this phone is unchanged');
+    }
+  });
+
+  it('a failed import can be followed by choosing another file, and replaces nothing until confirmed', () => {
+    const failed = importFlow(importing, { type: 'importFailed', error: new Error('x') });
+    expect(importFlow(failed, { type: 'replace' })).toBe(failed);
+    expect(importFlow(failed, chosen(true))).toMatchObject({ step: 'offerExport' });
   });
 
   it('ignores Cancel and a new file while the import is running', () => {

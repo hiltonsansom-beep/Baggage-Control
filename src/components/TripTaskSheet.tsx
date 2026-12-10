@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { db } from '../db/db';
 import type { TripTask } from '../db/types';
 import { MAX_TASK_NAME_LENGTH, validateTaskName } from '../rules/taskTemplates';
+import { saveFailureMessage } from '../storage/errors';
 import { removeTaskFromTrip, renameTask } from '../trips/taskStore';
 import { Sheet } from './Sheet';
 
@@ -27,7 +28,7 @@ export function TripTaskSheet({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }
@@ -91,11 +92,7 @@ export function TripTaskSheet({
         <button type="button" className="button secondary warn-text" onClick={remove} disabled={busy}>
           Remove task
         </button>
-        <p className="muted small">
-          {task.templateId === null
-            ? 'This is a one-off task, so it cannot be added back once removed.'
-            : 'You can add it back from Add task.'}
-        </p>
+        <p className="muted small">You can add it back from Add task, under Removed earlier.</p>
       </form>
     </Sheet>
   );

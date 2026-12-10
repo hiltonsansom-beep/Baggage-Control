@@ -1,7 +1,10 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { lastExportedLine, readLastExported } from '../backup/lastExported';
 import { ExportBackup } from '../components/ExportBackup';
 import { ImportBackup } from '../components/ImportBackup';
 import { TagManager } from '../components/TagManager';
+import { db } from '../db/db';
 import { requestPersistence, type PersistenceResult } from '../storage/persistence';
 
 const PERSISTENCE_TEXT: Record<PersistenceResult, { title: string; detail: string; warn: boolean }> = {
@@ -34,6 +37,10 @@ const VERSION_LABEL = `Version ${__APP_VERSION__} · ${__APP_COMMIT__}`;
 export function SettingsScreen() {
   const [persistence, setPersistence] = useState<PersistenceResult | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // When the last successful export finished. Kept on the phone, outside the database (SPEC.md, phase 8).
+  const [lastExported, setLastExported] = useState(() => readLastExported());
+  // The line only warns while the phone holds data. Until that is known, it does not.
+  const isEmpty = useLiveQuery(() => db.isEmpty(), []);
 
   useEffect(() => {
     let active = true;
@@ -47,6 +54,8 @@ export function SettingsScreen() {
 
   function showImport(open: boolean) {
     setImportOpen(open);
+    // An export made from the import screen's export-first offer counts too, so look again on the way back.
+    if (!open) setLastExported(readLastExported());
     window.scrollTo(0, 0);
   }
 
@@ -67,6 +76,7 @@ export function SettingsScreen() {
   }
 
   const text = persistence && PERSISTENCE_TEXT[persistence];
+  const exported = lastExportedLine(lastExported, isEmpty === false);
 
   return (
     <>
@@ -100,7 +110,13 @@ export function SettingsScreen() {
           <p className="muted">
             Save everything on this phone, deleted records included, to one backup file. On iPhone, choose Save to Files.
           </p>
-          <ExportBackup />
+          <p className={exported.warn ? 'strong warn-text' : 'strong'}>{exported.text}</p>
+          <ExportBackup
+            onFinished={(result) => {
+              // A closed share sheet records nothing (see saveAndRecord), so there is nothing new to show.
+              if (result !== 'cancelled') setLastExported(readLastExported());
+            }}
+          />
         </div>
       </section>
 

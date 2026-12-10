@@ -23,6 +23,7 @@ import {
 import { saveMasterItems } from '../masterfile/store';
 import { selectableTags } from '../masterfile/tagManagement';
 import { liveContext } from '../rules/context';
+import { saveFailureMessage } from '../storage/errors';
 
 type View = 'active' | 'archived';
 type Editor = { mode: 'add' } | { mode: 'edit'; id: string } | null;
@@ -114,7 +115,7 @@ export function MasterfileScreen() {
       await saveMasterItems(db, items);
       setMessage({ text, problem: false });
     } catch (e) {
-      setMessage({ text: `That did not save: ${String(e)}`, problem: true });
+      setMessage({ text: saveFailureMessage(e), problem: true });
     }
   }
 
@@ -199,7 +200,7 @@ export function MasterfileScreen() {
   return (
     <>
       <header className="screen-header">
-        <h1>{view === 'active' ? 'Masterfile' : 'Archived'}</h1>
+        <h1>{view === 'active' ? 'Masterfile' : 'Archived items'}</h1>
         <p className="muted">{summary}</p>
       </header>
 
@@ -348,6 +349,7 @@ export function MasterfileScreen() {
                     <button
                       type="button"
                       className="button secondary compact"
+                      aria-label={`Restore ${item.name}`}
                       onClick={() => void save([restoreItem(item, new Date().toISOString())], `Restored “${item.name}”.`)}
                     >
                       Restore

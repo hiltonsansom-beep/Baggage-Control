@@ -27,6 +27,7 @@ import {
 } from '../rules/packingView';
 import { recallPackingUi, rememberPackingUi, type PackingUi } from '../screens/packingUi';
 import type { TripsRoute } from '../screens/tripsRoute';
+import { saveFailureMessage } from '../storage/errors';
 import { ChoiceSheet } from './ChoiceSheet';
 import { ItemSheetFlow } from './ItemSheetFlow';
 import { CABIN_WARNING_TEXT } from './TripItemSheet';
@@ -112,7 +113,7 @@ export function PackingTab({
       await setItemPacked(db, item.id, packed, new Date().toISOString());
     } catch (e) {
       stopLingering(item.id);
-      setNotice({ text: e instanceof Error ? e.message : String(e), problem: true });
+      setNotice({ text: saveFailureMessage(e), problem: true });
     }
   }
 
@@ -191,7 +192,7 @@ export function PackingTab({
     try {
       await action();
     } catch (e) {
-      setNotice({ text: e instanceof Error ? e.message : String(e), problem: true });
+      setNotice({ text: saveFailureMessage(e), problem: true });
     } finally {
       bulkBusy.current = false;
     }
@@ -237,7 +238,7 @@ export function PackingTab({
     try {
       await undoBulk(db, last.before);
     } catch (e) {
-      setNotice({ text: e instanceof Error ? e.message : String(e), problem: true });
+      setNotice({ text: saveFailureMessage(e), problem: true });
     }
   }
 

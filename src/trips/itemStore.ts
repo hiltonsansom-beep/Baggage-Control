@@ -5,7 +5,13 @@
 import type { BaggageControlDB } from '../db/db';
 import type { MasterItem, TripItem } from '../db/types';
 import { createMasterItem, validateDraft, type ItemDraft } from '../masterfile/edit';
-import { addMasterItemsToTrip, linkToMasterItem, oneOffTripItem, validateOneOff } from '../rules/addToTrip';
+import {
+  addMasterItemsToTrip,
+  linkToMasterItem,
+  oneOffTripItem,
+  restoreRemovedLines,
+  validateOneOff,
+} from '../rules/addToTrip';
 import { isLive, type RuleContext } from '../rules/context';
 import { MAX_QUANTITY, QUANTITY_MESSAGE, type ItemDetails } from '../rules/itemDetails';
 import { removeTripItem } from '../rules/packingBulk';
@@ -79,20 +85,23 @@ export interface OneOffInput {
 export interface AddToTripInput {
   masterIds: readonly string[];
   oneOffs?: readonly OneOffInput[];
+  /** Removed one-off lines and occasion items to bring back (rule 19), by line ID. */
+  lineIds?: readonly string[];
 }
 
 export interface AddedCounts {
   /** New lines made from master items. */
   added: number;
-  /** Lines removed earlier that came back. */
+  /** Lines removed earlier that came back, of any kind (rules 5 and 19). */
   revived: number;
   oneOffs: number;
 }
 
 /**
  * Add to trip: the chosen master items and any one-off lines, all touched from
- * the moment they are added (rule 3). Items removed earlier come back as the
- * same line (rule 5).
+ * the moment they are added (rule 3). Lines removed earlier come back as the
+ * same line (rules 5 and 19): master items by master item ID, one-off lines and
+ * occasion items by line ID. It is one transaction, so a failure writes nothing.
  */
 export async function addItemsToTrip(
   db: BaggageControlDB,
@@ -100,13 +109,14 @@ export async function addItemsToTrip(
   input: AddToTripInput,
   ctx: RuleContext,
 ): Promise<AddedCounts> {
-  return db.transaction('rw', [db.trips, db.tripItems, db.masterItems, db.categories], async () => {
+  return db.transaction('rw', [db.trips, db.tripItems, db.masterItems, db.categories, db.occasions], async () => {
     const trip = await db.trips.get(tripId);
     if (!trip || !isLive(trip)) throw new Error('This trip no longer exists.');
-    const [masterItems, tripItems, categories] = await Promise.all([
+    const [masterItems, tripItems, categories, occasions] = await Promise.all([
       db.masterItems.toArray(),
       db.tripItems.where('tripId').equals(tripId).toArray(),
       db.categories.toArray(),
+      db.occasions.where('tripId').equals(tripId).toArray(),
     ]);
     const categoryIds = categories.filter(isLive).map((c) => c.id);
     const oneOffInputs = input.oneOffs ?? [];
@@ -115,10 +125,11 @@ export async function addItemsToTrip(
       if (problem) throw new Error(problem);
     }
     const { added, revived } = addMasterItemsToTrip({ tripId, masterIds: input.masterIds, masterItems, tripItems, ctx });
+    const restored = restoreRemovedLines({ tripId, lineIds: input.lineIds ?? [], tripItems, occasions, ctx });
     const oneOffs = oneOffInputs.map((o) => oneOffTripItem(tripId, o.name, o.categoryId, ctx));
     await db.tripItems.bulkAdd([...added, ...oneOffs]);
-    await db.tripItems.bulkPut(revived);
-    return { added: added.length, revived: revived.length, oneOffs: oneOffs.length };
+    await db.tripItems.bulkPut([...revived, ...restored]);
+    return { added: added.length, revived: revived.length + restored.length, oneOffs: oneOffs.length };
   });
 }
 

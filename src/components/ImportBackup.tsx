@@ -59,7 +59,7 @@ export function ImportBackup({
         dispatch({ type: 'importSucceeded' });
         onImported?.(file.counts);
       },
-      (error: unknown) => dispatch({ type: 'importFailed', error: String(error) }),
+      (error: unknown) => dispatch({ type: 'importFailed', error }),
     );
   }
 

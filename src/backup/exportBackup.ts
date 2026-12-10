@@ -9,6 +9,7 @@ import { LIST_NAMES } from '../db/types';
 import { todayLocal } from '../rules/dates';
 import { plural } from '../trips/format';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './format';
+import { recordExport, type DateStore } from './lastExported';
 
 /** Every record in every list, deleted ones included, read in one transaction so the lists agree. */
 export async function readAllData(db: BaggageControlDB): Promise<AllRecords> {
@@ -70,6 +71,24 @@ export async function saveFile(file: File, target: SaveTarget): Promise<SaveResu
   }
   target.download(file);
   return 'downloaded';
+}
+
+/**
+ * Saves the file as saveFile does, and records the date of the export, but only
+ * once it has really finished: by the share sheet saving the file or by a
+ * download. A closed share sheet records nothing, and neither does an export that
+ * fails, because saveFile then rejects before the date is written. The share
+ * sheet is still opened before anything is awaited.
+ */
+export async function saveAndRecord(
+  file: File,
+  target: SaveTarget,
+  store: DateStore | null,
+  now: () => Date = () => new Date(),
+): Promise<SaveResult> {
+  const result = await saveFile(file, target);
+  if (result !== 'cancelled') recordExport(now(), store);
+  return result;
 }
 
 /** The message shown when an export finishes. */

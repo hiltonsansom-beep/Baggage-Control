@@ -5,6 +5,7 @@
 // src/components/ImportBackup.tsx; it reads files with parseBackup and writes
 // with replaceAllData.
 import type { AllRecords } from '../db/types';
+import { importFailureMessage } from '../storage/errors';
 import type { ParseResult, RecordCounts } from './format';
 
 export interface ChosenFile {
@@ -32,7 +33,8 @@ export type ImportEvent =
   /** The user confirmed: replace all data. */
   | { type: 'replace' }
   | { type: 'importSucceeded' }
-  | { type: 'importFailed'; error: string }
+  /** The import threw. `error` is whatever it threw: the flow turns it into words. */
+  | { type: 'importFailed'; error: unknown }
   /** Back to choosing a file. Nothing is replaced. */
   | { type: 'cancel' };
 
@@ -59,12 +61,7 @@ export function importFlow(state: ImportState, event: ImportEvent): ImportState 
     case 'importSucceeded':
       return state.step === 'importing' ? { step: 'done', counts: state.file.counts } : state;
     case 'importFailed':
-      return state.step === 'importing'
-        ? {
-            step: 'failed',
-            message: `The import did not complete, and the data on this phone is unchanged. (${event.error})`,
-          }
-        : state;
+      return state.step === 'importing' ? { step: 'failed', message: importFailureMessage(event.error) } : state;
     case 'cancel':
       return IMPORT_START;
   }

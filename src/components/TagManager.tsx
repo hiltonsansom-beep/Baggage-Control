@@ -16,6 +16,7 @@ import {
   validateTagName,
 } from '../masterfile/tagManagement';
 import { isLive, liveContext } from '../rules/context';
+import { saveFailureMessage } from '../storage/errors';
 import { Sheet } from './Sheet';
 
 async function loadTags() {
@@ -35,7 +36,7 @@ export function TagManager() {
   const [newName, setNewName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Tag | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; problem: boolean } | null>(null);
 
   if (!data) return null;
   const { tags, counts } = data;
@@ -47,6 +48,8 @@ export function TagManager() {
     return n === 1 ? '1 item' : `${n} items`;
   };
 
+  const done = (text: string) => setMessage({ text, problem: false });
+
   async function add() {
     const problem = validateTagName(newName, tags);
     if (problem) {
@@ -54,27 +57,36 @@ export function TagManager() {
       return;
     }
     const tag = createActivityTag(newName, liveContext());
-    await saveTag(db, tag);
+    try {
+      await saveTag(db, tag);
+    } catch (e) {
+      setAddError(saveFailureMessage(e));
+      return;
+    }
     setNewName('');
     setAddError(null);
-    setMessage(`Created “${tag.name}”.`);
+    done(`Created “${tag.name}”.`);
   }
 
-  async function archive(tag: Tag) {
-    await saveTag(db, archiveTag(tag, new Date().toISOString()));
-    setMessage(`Archived “${tag.name}”. Items keep it, and you can restore it below.`);
+  /** Archive and Restore have no form to show an error in, so a failure shows as a message above the list. */
+  async function change(next: Tag, text: string) {
+    try {
+      await saveTag(db, next);
+      done(text);
+    } catch (e) {
+      setMessage({ text: saveFailureMessage(e), problem: true });
+    }
   }
 
-  async function restore(tag: Tag) {
-    await saveTag(db, restoreTag(tag, new Date().toISOString()));
-    setMessage(`Restored “${tag.name}”.`);
-  }
+  const archive = (tag: Tag) =>
+    change(archiveTag(tag, new Date().toISOString()), `Archived “${tag.name}”. Items keep it, and you can restore it below.`);
+  const restore = (tag: Tag) => change(restoreTag(tag, new Date().toISOString()), `Restored “${tag.name}”.`);
 
   return (
     <div className="stack">
       {message && (
-        <p className="notice" role="status">
-          {message}
+        <p className={message.problem ? 'notice warn' : 'notice'} role={message.problem ? 'alert' : 'status'}>
+          {message.text}
         </p>
       )}
 
@@ -97,16 +109,17 @@ export function TagManager() {
                 <span className="row-name">{tag.name}</span>
                 <span className="row-sub muted small">{usedBy(tag)}</span>
               </span>
-              <button type="button" className="button secondary compact" onClick={() => setRenaming(tag)}>
+              <button type="button" className="button secondary compact" aria-label={`Rename ${tag.name}`} onClick={() => setRenaming(tag)}>
                 Rename
               </button>
-              <button type="button" className="button secondary compact" onClick={() => void archive(tag)}>
+              <button type="button" className="button secondary compact" aria-label={`Archive ${tag.name}`} onClick={() => void archive(tag)}>
                 Archive
               </button>
             </div>
           </li>
         ))}
       </ul>
+      {activity.length === 0 && <p className="muted">No activity tags yet. Add one below, such as Ski or Beach, and trips can use it.</p>}
 
       <form
         className="card stack"
@@ -150,7 +163,7 @@ export function TagManager() {
                     <span className="row-name">{tag.name}</span>
                     <span className="row-sub muted small">{usedBy(tag)}</span>
                   </span>
-                  <button type="button" className="button secondary compact" onClick={() => void restore(tag)}>
+                  <button type="button" className="button secondary compact" aria-label={`Restore ${tag.name}`} onClick={() => void restore(tag)}>
                     Restore
                   </button>
                 </div>
@@ -167,7 +180,7 @@ export function TagManager() {
           onClose={() => setRenaming(null)}
           onSave={async (name) => {
             await saveTag(db, renameTag(renaming, name, new Date().toISOString()));
-            setMessage(`Renamed to “${name.trim()}”.`);
+            done(`Renamed to “${name.trim()}”.`);
             setRenaming(null);
           }}
         />
@@ -196,7 +209,11 @@ function RenameSheet({
       setError(problem);
       return;
     }
-    await onSave(name);
+    try {
+      await onSave(name);
+    } catch (e) {
+      setError(saveFailureMessage(e));
+    }
   }
 
   return (

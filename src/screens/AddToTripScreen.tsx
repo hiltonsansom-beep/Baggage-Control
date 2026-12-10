@@ -1,30 +1,38 @@
-// Add to trip (SPEC.md, Screens): master items not on the trip, grouped by
-// category, with search and multi-select, including default-off items and
-// items removed earlier. Also a one-off line with a name and category. Every
-// line added here is touched from the moment it is added (rule 3), and an item
-// removed earlier comes back as the same line (rule 5); both are done by the
-// store, not here.
+// Add to trip (SPEC.md, Screens and phase 8): a Removed earlier list of every line
+// removed from the trip (rule 19), then master items not on the trip grouped by
+// category, with search and multi-select, including default-off items. Also a
+// one-off line with a name and category. Every line added here is touched from
+// the moment it is added (rule 3), and a line removed earlier comes back as the
+// same line (rules 5 and 19); both are done by the store, not here.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { Sheet } from '../components/Sheet';
 import { db } from '../db/db';
 import { MAX_NAME_LENGTH } from '../masterfile/edit';
-import { addableMasterItems, addToTripGroups, validateOneOff } from '../rules/addToTrip';
+import { addableMasterItems, addToTripView, removedLines, validateOneOff, type RemovedEntry } from '../rules/addToTrip';
 import { isLive, liveContext } from '../rules/context';
-import { plural } from '../trips/format';
+import { saveFailureMessage } from '../storage/errors';
+import { describeAddToTripEmpty, describeItemsAdded, describeRemovedEntry } from '../trips/format';
 import { addItemsToTrip } from '../trips/itemStore';
 import type { TripsRoute } from './tripsRoute';
 
 async function loadAddData(tripId: string) {
   const trip = await db.trips.get(tripId);
   if (!trip || !isLive(trip)) return { trip: null };
-  const [categories, masterItems, tripItems] = await Promise.all([
+  const [categories, masterItems, tripItems, occasions] = await Promise.all([
     db.categories.toArray(),
     db.masterItems.toArray(),
     db.tripItems.where('tripId').equals(tripId).toArray(),
+    db.occasions.where('tripId').equals(tripId).toArray(),
   ]);
-  return { trip, categories: categories.filter(isLive).sort((a, b) => a.order - b.order), masterItems, tripItems };
+  return { trip, categories: categories.filter(isLive).sort((a, b) => a.order - b.order), masterItems, tripItems, occasions };
 }
+
+// A row is selected by a key that says what it is: a master item (brought back, or made, from the
+// masterfile) or a removed line (brought back by its own id). The two kinds of id never clash.
+const MASTER = 'master:';
+const LINE = 'line:';
+const keyOf = (entry: RemovedEntry) => (entry.kind === 'master' ? `${MASTER}${entry.id}` : `${LINE}${entry.id}`);
 
 export function AddToTripScreen({ tripId, go }: { tripId: string; go: (route: TripsRoute) => void }) {
   const data = useLiveQuery(() => loadAddData(tripId), [tripId]);
@@ -40,18 +48,23 @@ export function AddToTripScreen({ tripId, go }: { tripId: string; go: (route: Tr
   }, [missing, go]);
 
   if (!data || !data.trip) return null;
-  const { trip, categories, masterItems, tripItems } = data;
+  const { trip, categories, masterItems, tripItems, occasions } = data;
   const backToTrip = (message?: string) => go({ name: 'trip', id: trip.id, tab: 'packing', message });
 
-  const groups = addToTripGroups(categories, masterItems, tripItems, query);
+  const view = addToTripView(categories, masterItems, tripItems, occasions, query);
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? 'No category';
   // Only what can still be added counts, in case the list changed while items were selected.
-  const addableIds = new Set(addableMasterItems(masterItems, tripItems).map((a) => a.master.id));
-  const chosen = [...selected].filter((id) => addableIds.has(id));
+  const available = new Set([
+    ...addableMasterItems(masterItems, tripItems).map((a) => `${MASTER}${a.master.id}`),
+    ...removedLines(tripItems, occasions).map((r) => `${LINE}${r.line.id}`),
+  ]);
+  const chosen = [...selected].filter((key) => available.has(key));
+  const empty = describeAddToTripEmpty(view, query.trim() !== '', masterItems.some((m) => isLive(m) && !m.archived));
 
-  function toggle(id: string) {
+  function toggle(key: string) {
     setSelected((current) => {
       const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
   }
@@ -59,16 +72,33 @@ export function AddToTripScreen({ tripId, go }: { tripId: string; go: (route: Tr
   async function addChosen() {
     setBusy(true);
     try {
-      const counts = await addItemsToTrip(db, trip.id, { masterIds: chosen }, liveContext());
-      backToTrip(`Added ${plural(counts.added + counts.revived, 'item', 'items')} to the trip.`);
+      const masterIds = chosen.filter((k) => k.startsWith(MASTER)).map((k) => k.slice(MASTER.length));
+      const lineIds = chosen.filter((k) => k.startsWith(LINE)).map((k) => k.slice(LINE.length));
+      const counts = await addItemsToTrip(db, trip.id, { masterIds, lineIds }, liveContext());
+      backToTrip(describeItemsAdded(counts));
     } catch (e) {
-      setNotice({ text: e instanceof Error ? e.message : String(e), problem: true });
+      setNotice({ text: saveFailureMessage(e), problem: true });
       setBusy(false);
     }
   }
 
-  const subline = (removedEarlier: boolean, defaultOn: boolean) =>
-    [removedEarlier ? 'Removed earlier' : '', defaultOn ? '' : 'Off by default'].filter(Boolean).join(' · ');
+  function row(key: string, name: string, extras: { description?: string; detail?: string }) {
+    const on = selected.has(key);
+    return (
+      <li key={key}>
+        <button type="button" className="row" role="checkbox" aria-checked={on} onClick={() => toggle(key)}>
+          <span className="check" data-on={on} aria-hidden="true">
+            {on ? '✓' : ''}
+          </span>
+          <span className="row-main">
+            <span className="row-name">{name}</span>
+            {extras.description && <span className="row-desc">{extras.description}</span>}
+            {extras.detail && <span className="row-sub muted small">{extras.detail}</span>}
+          </span>
+        </button>
+      </li>
+    );
+  }
 
   return (
     <>
@@ -110,40 +140,47 @@ export function AddToTripScreen({ tripId, go }: { tripId: string; go: (route: Tr
         </div>
       </div>
 
-      {groups.length === 0 && (
+      {empty.nothingMatches && (
         <div className="card">
-          <p className="muted">
-            {query.trim() !== ''
-              ? 'Nothing matches that search. A one-off item might be the answer.'
-              : 'Everything in your masterfile is already on this trip. Impressive.'}
-          </p>
+          <p className="muted">{empty.nothingMatches}</p>
         </div>
       )}
 
-      {groups.map(({ category, items }) => (
+      {!empty.nothingMatches && (
+        <section className="group">
+          <h2 className="group-title">
+            <span>Removed earlier</span>
+            <span className="count">{view.removed.length}</span>
+          </h2>
+          {empty.removed ? (
+            <div className="card">
+              <p className="muted">{empty.removed}</p>
+            </div>
+          ) : (
+            <ul className="card list">
+              {view.removed.map((entry) => {
+                const text = describeRemovedEntry(entry, categoryName(entry.categoryId));
+                return row(keyOf(entry), entry.name, text);
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {empty.groups && (
+        <div className="card">
+          <p className="muted">{empty.groups}</p>
+        </div>
+      )}
+
+      {view.groups.map(({ category, items }) => (
         <section key={category.id || 'none'} className="group">
           <h2 className="group-title">
             <span>{category.name}</span>
             <span className="count">{items.length}</span>
           </h2>
           <ul className="card list">
-            {items.map(({ master, removedEarlier }) => {
-              const on = selected.has(master.id);
-              const sub = subline(removedEarlier, master.defaultOn);
-              return (
-                <li key={master.id}>
-                  <button type="button" className="row" role="checkbox" aria-checked={on} onClick={() => toggle(master.id)}>
-                    <span className="check" data-on={on} aria-hidden="true">
-                      {on ? '✓' : ''}
-                    </span>
-                    <span className="row-main">
-                      <span className="row-name">{master.name}</span>
-                      {sub && <span className="row-sub muted small">{sub}</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {items.map(({ master }) => row(`${MASTER}${master.id}`, master.name, { detail: master.defaultOn ? '' : 'Off by default' }))}
           </ul>
         </section>
       ))}
@@ -190,7 +227,7 @@ function OneOffSheet({
       await addItemsToTrip(db, tripId, { masterIds: [], oneOffs: [{ name, categoryId }] }, liveContext());
       onAdded(name.trim());
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

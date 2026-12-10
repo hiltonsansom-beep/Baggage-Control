@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { db } from '../db/db';
 import type { Tag, TaskTemplate, TripTask } from '../db/types';
 import { taskCount } from '../rules/tripTasks';
+import { saveFailureMessage } from '../storage/errors';
 import { setTaskDone } from '../trips/taskStore';
 import { AddTaskSheet } from './AddTaskSheet';
 import { TripTaskSheet } from './TripTaskSheet';
@@ -36,7 +37,7 @@ export function TasksTab({
     try {
       await setTaskDone(db, task.id, !task.done, new Date().toISOString());
     } catch (e) {
-      setNotice({ text: e instanceof Error ? e.message : String(e), problem: true });
+      setNotice({ text: saveFailureMessage(e), problem: true });
     }
   }
 
@@ -100,10 +101,7 @@ export function TasksTab({
           task={openTask}
           onRemoved={(removed) => {
             setOpenId(null);
-            setNotice({
-              text: removed.templateId === null ? `Removed “${removed.name}”.` : `Removed “${removed.name}”. You can add it back from Add task.`,
-              problem: false,
-            });
+            setNotice({ text: `Removed “${removed.name}”. You can add it back from Add task.`, problem: false });
           }}
           onClose={() => setOpenId(null)}
         />

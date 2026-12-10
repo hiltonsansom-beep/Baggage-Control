@@ -14,6 +14,7 @@ import { isLive, liveContext } from '../rules/context';
 import { addDays, nights, todayLocal } from '../rules/dates';
 import { packedCount } from '../rules/progress';
 import { sortTasks } from '../rules/tripTasks';
+import { saveFailureMessage } from '../storage/errors';
 import { endKeepingLength, validateDates } from '../trips/draft';
 import { formatDateRange, nightsLabel } from '../trips/format';
 import { deleteTripInDb, duplicateTripInDb } from '../trips/store';
@@ -175,7 +176,7 @@ function DuplicateSheet({ trip, onDone, onClose }: { trip: Trip; onDone: (copy: 
     try {
       onDone(await duplicateTripInDb(db, trip.id, { name, startDate, endDate }, liveContext()));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }
@@ -242,7 +243,7 @@ function DeleteSheet({ trip, onDone, onClose }: { trip: Trip; onDone: () => void
       await deleteTripInDb(db, trip.id, new Date().toISOString());
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
       setBusy(false);
     }
   }

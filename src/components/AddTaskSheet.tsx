@@ -1,15 +1,18 @@
-// Add task (SPEC.md, "Tasks in phase 6"): the active library templates that are
-// not on the trip, including ones removed earlier, and a one-off task with a
-// name. Tapping a template adds it and the sheet stays open for more. Every task
-// added here is touched from the moment it is added (rule 18) and a task removed
+// Add task (SPEC.md, "Tasks in phase 6" and phase 8): a Removed earlier list of
+// removed library tasks and removed one-off tasks (rule 19), the active library
+// templates that are not on the trip, and a one-off task with a name. Tapping a
+// row adds or restores it and the sheet stays open for more. Every task added
+// here is touched from the moment it is added (rule 18) and a task removed
 // earlier comes back as the same task; both are done by the store, not here.
 import { useState } from 'react';
 import { db } from '../db/db';
 import type { Tag, TaskTemplate, TripTask } from '../db/types';
 import { liveContext } from '../rules/context';
 import { MAX_TASK_NAME_LENGTH, validateTaskName } from '../rules/taskTemplates';
-import { addableTemplates } from '../rules/tripTasks';
-import { addTasksToTrip } from '../trips/taskStore';
+import { addTaskView } from '../rules/tripTasks';
+import { saveFailureMessage } from '../storage/errors';
+import { describeAddTaskEmpty, describeTaskAdded } from '../trips/format';
+import { addTasksToTrip, type AddTasksInput } from '../trips/taskStore';
 import { Sheet } from './Sheet';
 
 export function AddTaskSheet({
@@ -32,7 +35,11 @@ export function AddTaskSheet({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const addable = addableTemplates(templates, tasks);
+  const view = addTaskView(templates, tasks);
+  const empty = describeAddTaskEmpty(
+    view,
+    templates.some((t) => t.deletedAt === null && !t.archived),
+  );
   const tagName = new Map(tags.map((t) => [t.id, t.name]));
   const tagsOf = (template: TaskTemplate) =>
     template.tagIds.length === 0 ? 'Every trip' : template.tagIds.map((id) => tagName.get(id) ?? 'Unknown tag').join(' · ');
@@ -43,16 +50,17 @@ export function AddTaskSheet({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveFailureMessage(e));
     } finally {
       setBusy(false);
     }
   }
 
-  function addTemplate(template: TaskTemplate) {
+  /** Adds one task, or brings one back, and says which it was. */
+  function add(name: string, input: AddTasksInput) {
     void run(async () => {
-      await addTasksToTrip(db, tripId, { templateIds: [template.id] }, liveContext());
-      setNotice(`Added “${template.name}”.`);
+      const counts = await addTasksToTrip(db, tripId, input, liveContext());
+      setNotice(describeTaskAdded(name, counts.revived > 0));
     });
   }
 
@@ -66,7 +74,7 @@ export function AddTaskSheet({
     void run(async () => {
       await addTasksToTrip(db, tripId, { templateIds: [], oneOffs: [name] }, liveContext());
       setOneOff('');
-      setNotice(`Added “${name}”.`);
+      setNotice(describeTaskAdded(name, false));
     });
   }
 
@@ -79,19 +87,45 @@ export function AddTaskSheet({
       )}
 
       <div className="stack">
-        <h3>From the library</h3>
-        {addable.length === 0 ? (
-          <p className="muted">Everything in the library is already on this trip.</p>
+        <h3>Removed earlier</h3>
+        {empty.removed ? (
+          <p className="muted">{empty.removed}</p>
         ) : (
           <ul className="choice-list">
-            {addable.map(({ template, removedEarlier }) => (
+            {view.removed.map((entry) => (
+              <li key={`${entry.kind}:${entry.id}`}>
+                <button
+                  type="button"
+                  className="choice"
+                  disabled={busy}
+                  onClick={() =>
+                    add(entry.name, entry.kind === 'template' ? { templateIds: [entry.id] } : { templateIds: [], taskIds: [entry.id] })
+                  }
+                >
+                  <span className="row-main">
+                    <span className="row-name">{entry.name}</span>
+                    <span className="row-sub muted small">{entry.template ? tagsOf(entry.template) : 'One-off task'}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="stack">
+        <h3>From the library</h3>
+        {empty.fromLibrary ? (
+          <p className="muted">{empty.fromLibrary}</p>
+        ) : (
+          <ul className="choice-list">
+            {view.fromLibrary.map((template) => (
               <li key={template.id}>
-                <button type="button" className="choice" disabled={busy} onClick={() => addTemplate(template)}>
+                <button type="button" className="choice" disabled={busy} onClick={() => add(template.name, { templateIds: [template.id] })}>
                   <span className="row-main">
                     <span className="row-name">{template.name}</span>
                     <span className="row-sub muted small">{tagsOf(template)}</span>
                   </span>
-                  {removedEarlier && <span className="count">Removed earlier</span>}
                 </button>
               </li>
             ))}

@@ -69,7 +69,8 @@ export function ItemSheetFlow({
       occasionLabel={occasionLabel}
       onSaveToMasterfile={item.masterItemId === null ? () => setStep('save') : undefined}
       onRemoved={(name) => {
-        onNotice(`Removed “${name}”.${item.occasionId === null ? ' Add to trip brings it back.' : ''}`);
+        // Every removed line can come back through Add to trip, whatever kind it is (rule 19).
+        onNotice(`Removed “${name}”. Add to trip brings it back.`);
         onClose();
       }}
       onClose={onClose}

@@ -1,5 +1,6 @@
-/* Layout and components. Every colour, size, radius and gap is a variable set
-   from src/theme.ts; only structural values (1px hairlines, 0, 100%) are literal. */
+/* Layout and components. Every colour, size, radius, border width and gap is a variable set
+   from src/theme.ts. Only structural values are literal: 0, 100%, the 1px box that hides a
+   visually-hidden control, and the data-driven width of a progress bar. */
 
 .screen {
   padding: calc(env(safe-area-inset-top) + var(--space-l)) var(--space-m)
@@ -48,7 +49,7 @@ h2 {
 
 .card {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: var(--border-hairline) solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   padding: var(--space-m);
@@ -85,7 +86,7 @@ h2 {
   min-height: var(--touch-target);
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-hairline) solid var(--color-border);
 }
 
 .list li:last-child {
@@ -117,7 +118,7 @@ h2 {
 }
 
 .button.secondary {
-  border: 1px solid var(--color-border);
+  border: var(--border-hairline) solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
 }
@@ -136,8 +137,8 @@ h2 {
 }
 
 .visually-hidden:focus-visible + .button {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--border-strong) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
 }
 
 /* Notices */
@@ -149,7 +150,7 @@ h2 {
 
 .notice.warn {
   background: var(--color-surface);
-  border: 1px solid var(--color-warning);
+  border: var(--border-hairline) solid var(--color-warning);
   color: var(--color-warning-text);
 }
 
@@ -184,7 +185,7 @@ h2 {
   gap: var(--space-xs);
   padding: var(--space-s) var(--space-s) calc(env(safe-area-inset-bottom) + var(--space-s));
   background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  border-top: var(--border-hairline) solid var(--color-border);
 }
 
 .tab {
@@ -236,7 +237,7 @@ button:disabled {
   width: 100%;
   min-height: var(--touch-target);
   padding: 0 var(--space-m);
-  border: 1px solid var(--color-border);
+  border: var(--border-hairline) solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
@@ -250,8 +251,8 @@ button:disabled {
 .chip-toggle:focus-visible,
 .choice:focus-visible,
 .tick:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--border-strong) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
 }
 
 .filter-row {
@@ -290,7 +291,7 @@ button:disabled {
 .chip-toggle {
   min-height: var(--touch-target);
   padding: 0 var(--space-m);
-  border: 1px solid var(--color-border);
+  border: var(--border-hairline) solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
@@ -363,7 +364,7 @@ div.row {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--color-text-muted);
+  border: var(--border-strong) solid var(--color-text-muted);
   border-radius: var(--radius-pill);
   color: var(--color-accent-text);
   font-size: var(--font-size-small);
@@ -407,8 +408,8 @@ div.row {
   right: 0;
   bottom: 0;
   z-index: 21;
-  max-height: 90vh;
-  max-height: 90dvh;
+  max-height: var(--sheet-max-height);
+  max-height: var(--sheet-max-height-dynamic);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -426,7 +427,7 @@ div.row {
 }
 
 .choice-list li {
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--border-hairline) solid var(--color-border);
 }
 
 .choice-list li:last-child {
@@ -504,8 +505,8 @@ div.row {
 
 .trip-card:focus-visible,
 .segment:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--border-strong) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
 }
 
 /* Switches */
@@ -523,7 +524,7 @@ div.row {
   width: calc(var(--space-xl) + var(--space-l));
   height: var(--space-xl);
   margin: 0;
-  border: 1px solid var(--color-text-muted);
+  border: var(--border-hairline) solid var(--color-text-muted);
   border-radius: var(--radius-pill);
   background: var(--color-surface-alt);
   cursor: pointer;
@@ -534,8 +535,8 @@ div.row {
   position: absolute;
   top: var(--space-xs);
   left: var(--space-xs);
-  width: calc(var(--space-xl) - var(--space-xs) * 2 - 2px);
-  height: calc(var(--space-xl) - var(--space-xs) * 2 - 2px);
+  width: calc(var(--space-xl) - var(--space-xs) * 2 - var(--border-hairline) * 2);
+  height: calc(var(--space-xl) - var(--space-xs) * 2 - var(--border-hairline) * 2);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
@@ -552,8 +553,8 @@ div.row {
 }
 
 .switch:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--border-strong) solid var(--color-accent);
+  outline-offset: var(--focus-offset);
 }
 
 /* Trip sections */
@@ -713,7 +714,7 @@ textarea.input {
   gap: var(--space-m);
   padding: var(--space-s) var(--space-s) var(--space-s) var(--space-m);
   background: var(--color-surface);
-  border: 1px solid var(--color-accent);
+  border: var(--border-hairline) solid var(--color-accent);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
@@ -749,7 +750,7 @@ textarea.input {
   gap: var(--space-m);
   padding: var(--space-s) var(--space-s) var(--space-s) var(--space-m);
   background: var(--color-surface);
-  border: 1px solid var(--color-accent);
+  border: var(--border-hairline) solid var(--color-accent);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
