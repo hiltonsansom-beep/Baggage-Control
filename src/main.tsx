@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { applyTheme } from './theme';
 import { App } from './App';
+import { DatabaseGate } from './components/DatabaseGate';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ErrorScreen } from './components/ErrorScreen';
 import { startUpdates } from './pwa/updates';
 import { requestPersistence } from './storage/persistence';
 import './index.css';
@@ -18,6 +21,11 @@ const updates = startUpdates({ registerSW, reload: () => window.location.reload(
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App updates={updates} />
+    {/* If the database cannot be opened or a screen fails to load or crashes, show the error screen, not a blank page. */}
+    <ErrorBoundary fallback={<ErrorScreen />}>
+      <DatabaseGate>
+        <App updates={updates} />
+      </DatabaseGate>
+    </ErrorBoundary>
   </StrictMode>,
 );

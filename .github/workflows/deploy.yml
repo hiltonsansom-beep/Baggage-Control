@@ -1,7 +1,12 @@
 name: Deploy to GitHub Pages
 
+# Push to main: test, then build and deploy only if every test passed.
+# Pull request into main: test and build, never deploy, so the pull request
+# shows a pass or fail before it is merged. (SPEC.md, "Checks and deployment")
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -10,13 +15,20 @@ permissions:
   pages: write
   id-token: write
 
-# One deployment at a time. A newer push replaces one still waiting.
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.2.2
@@ -26,14 +38,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - uses: actions/configure-pages@v5.0.0
-      - uses: actions/upload-pages-artifact@v3.0.1
+      # A pull request stops after the build: nothing is uploaded or deployed.
+      - if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5.0.0
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3.0.1
         with:
           path: dist
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # One deployment at a time. A newer one replaces one still waiting. This is on
+    # the deploy job, not the whole workflow, so a pull request check can never
+    # queue behind a deployment or replace one.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
