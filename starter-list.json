@@ -1,0 +1,1066 @@
+{
+  "format": "packing-app-backup",
+  "version": 1,
+  "categories": [
+    {
+      "id": "cat-documents-and-essentials",
+      "name": "Documents and essentials",
+      "order": 1
+    },
+    {
+      "id": "cat-clothing",
+      "name": "Clothing",
+      "order": 2
+    },
+    {
+      "id": "cat-shoes-bags-and-accessories",
+      "name": "Shoes, bags and accessories",
+      "order": 3
+    },
+    {
+      "id": "cat-beach-and-pool",
+      "name": "Beach and pool",
+      "order": 4
+    },
+    {
+      "id": "cat-gym",
+      "name": "Gym",
+      "order": 5
+    },
+    {
+      "id": "cat-ski-clothing",
+      "name": "Ski clothing",
+      "order": 6
+    },
+    {
+      "id": "cat-ski-gear",
+      "name": "Ski gear",
+      "order": 7
+    },
+    {
+      "id": "cat-toiletries-and-grooming",
+      "name": "Toiletries and grooming",
+      "order": 8
+    },
+    {
+      "id": "cat-skin-care-make-up-and-sun",
+      "name": "Skin care, make-up and sun",
+      "order": 9
+    },
+    {
+      "id": "cat-sleep-and-comfort",
+      "name": "Sleep and comfort",
+      "order": 10
+    },
+    {
+      "id": "cat-medicines-and-first-aid",
+      "name": "Medicines and first aid",
+      "order": 11
+    },
+    {
+      "id": "cat-food-drink-and-gifts",
+      "name": "Food, drink and gifts",
+      "order": 12
+    },
+    {
+      "id": "cat-tech-and-chargers",
+      "name": "Tech and chargers",
+      "order": 13
+    }
+  ],
+  "tags": [
+    {
+      "id": "tag-flying",
+      "name": "Flying",
+      "kind": "system"
+    },
+    {
+      "id": "tag-borders",
+      "name": "Crossing borders",
+      "kind": "system"
+    },
+    {
+      "id": "tag-ski",
+      "name": "Ski",
+      "kind": "activity"
+    },
+    {
+      "id": "tag-beach",
+      "name": "Beach",
+      "kind": "activity"
+    },
+    {
+      "id": "tag-gym",
+      "name": "Gym",
+      "kind": "activity"
+    }
+  ],
+  "masterItems": [
+    {
+      "id": "item-passport",
+      "name": "Passport",
+      "categoryId": "cat-documents-and-essentials",
+      "order": 1,
+      "tagIds": [
+        "tag-borders"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-driving-licence",
+      "name": "Driving licence",
+      "categoryId": "cat-documents-and-essentials",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-wallet-and-cards",
+      "name": "Wallet and cards",
+      "categoryId": "cat-documents-and-essentials",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": true,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-keys",
+      "name": "Keys",
+      "categoryId": "cat-documents-and-essentials",
+      "order": 4,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": true,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-travel-insurance-details",
+      "name": "Travel insurance details",
+      "categoryId": "cat-documents-and-essentials",
+      "order": 5,
+      "tagIds": [
+        "tag-borders"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-luggage-tracker",
+      "name": "Luggage tracker",
+      "categoryId": "cat-documents-and-essentials",
+      "order": 6,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-jewellery",
+      "name": "Jewellery",
+      "categoryId": "cat-documents-and-essentials",
+      "order": 7,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-underwear",
+      "name": "Underwear",
+      "categoryId": "cat-clothing",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-socks",
+      "name": "Socks",
+      "categoryId": "cat-clothing",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-t-shirts",
+      "name": "T-shirts",
+      "categoryId": "cat-clothing",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-shirts",
+      "name": "Shirts",
+      "categoryId": "cat-clothing",
+      "order": 4,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-shorts",
+      "name": "Shorts",
+      "categoryId": "cat-clothing",
+      "order": 5,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-trousers",
+      "name": "Trousers",
+      "categoryId": "cat-clothing",
+      "order": 6,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-smart-trousers",
+      "name": "Smart trousers",
+      "categoryId": "cat-clothing",
+      "order": 7,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-jacket",
+      "name": "Jacket",
+      "categoryId": "cat-clothing",
+      "order": 8,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-hoodie",
+      "name": "Hoodie",
+      "categoryId": "cat-clothing",
+      "order": 9,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-joggers",
+      "name": "Joggers",
+      "categoryId": "cat-clothing",
+      "order": 10,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-pyjamas",
+      "name": "Pyjamas",
+      "categoryId": "cat-clothing",
+      "order": 11,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-travel-outfit",
+      "name": "Travel outfit",
+      "categoryId": "cat-clothing",
+      "order": 12,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-trainers",
+      "name": "Trainers",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-sandals",
+      "name": "Sandals",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-smart-shoes",
+      "name": "Smart shoes",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-day-bag",
+      "name": "Day bag",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 4,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-small-backpack",
+      "name": "Small backpack",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 5,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-belt",
+      "name": "Belt",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 6,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-sunglasses",
+      "name": "Sunglasses",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 7,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-glasses",
+      "name": "Glasses",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 8,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-hat",
+      "name": "Hat",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 9,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-slippers",
+      "name": "Slippers",
+      "categoryId": "cat-shoes-bags-and-accessories",
+      "order": 10,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-swimwear",
+      "name": "Swimwear",
+      "categoryId": "cat-beach-and-pool",
+      "order": 1,
+      "tagIds": [
+        "tag-beach",
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-beach-towel",
+      "name": "Beach towel",
+      "categoryId": "cat-beach-and-pool",
+      "order": 2,
+      "tagIds": [
+        "tag-beach"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-beach-bag",
+      "name": "Beach bag",
+      "categoryId": "cat-beach-and-pool",
+      "order": 3,
+      "tagIds": [
+        "tag-beach"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-gym-clothes",
+      "name": "Gym clothes",
+      "categoryId": "cat-gym",
+      "order": 1,
+      "tagIds": [
+        "tag-gym"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-gym-trainers",
+      "name": "Gym trainers",
+      "categoryId": "cat-gym",
+      "order": 2,
+      "tagIds": [
+        "tag-gym"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-ski-jacket",
+      "name": "Ski jacket",
+      "categoryId": "cat-ski-clothing",
+      "order": 1,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-thermal-tops",
+      "name": "Thermal tops",
+      "categoryId": "cat-ski-clothing",
+      "order": 2,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-thermal-leggings",
+      "name": "Thermal leggings",
+      "categoryId": "cat-ski-clothing",
+      "order": 3,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-ski-trousers",
+      "name": "Ski trousers",
+      "categoryId": "cat-ski-clothing",
+      "order": 4,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-ski-socks",
+      "name": "Ski socks",
+      "categoryId": "cat-ski-clothing",
+      "order": 5,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-beanie",
+      "name": "Beanie",
+      "categoryId": "cat-ski-clothing",
+      "order": 6,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-scarf",
+      "name": "Scarf",
+      "categoryId": "cat-ski-clothing",
+      "order": 7,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-neck-warmer",
+      "name": "Neck warmer",
+      "categoryId": "cat-ski-clothing",
+      "order": 8,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-ski-gloves",
+      "name": "Ski gloves",
+      "categoryId": "cat-ski-clothing",
+      "order": 9,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-snow-boots",
+      "name": "Snow boots",
+      "categoryId": "cat-ski-clothing",
+      "order": 10,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-ski-goggles",
+      "name": "Ski goggles",
+      "categoryId": "cat-ski-gear",
+      "order": 1,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-hand-warmers",
+      "name": "Hand warmers",
+      "categoryId": "cat-ski-gear",
+      "order": 2,
+      "tagIds": [
+        "tag-ski"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-toothbrush",
+      "name": "Toothbrush",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": true,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-toothpaste",
+      "name": "Toothpaste",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-floss",
+      "name": "Floss",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-deodorant",
+      "name": "Deodorant",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 4,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-razor",
+      "name": "Razor",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 5,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-shaving-cream",
+      "name": "Shaving cream",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 6,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-shampoo-and-conditioner",
+      "name": "Shampoo and conditioner",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 7,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-hair-products",
+      "name": "Hair products",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 8,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-comb-or-brush",
+      "name": "Comb or brush",
+      "categoryId": "cat-toiletries-and-grooming",
+      "order": 9,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-skin-care",
+      "name": "Skin care",
+      "categoryId": "cat-skin-care-make-up-and-sun",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-make-up",
+      "name": "Make-up",
+      "categoryId": "cat-skin-care-make-up-and-sun",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-sunscreen",
+      "name": "Sunscreen",
+      "categoryId": "cat-skin-care-make-up-and-sun",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-lip-balm-with-spf",
+      "name": "Lip balm with SPF",
+      "categoryId": "cat-skin-care-make-up-and-sun",
+      "order": 4,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-after-sun",
+      "name": "After-sun",
+      "categoryId": "cat-skin-care-make-up-and-sun",
+      "order": 5,
+      "tagIds": [
+        "tag-beach"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-eye-mask",
+      "name": "Eye mask",
+      "categoryId": "cat-sleep-and-comfort",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-earplugs",
+      "name": "Earplugs",
+      "categoryId": "cat-sleep-and-comfort",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-travel-pillow",
+      "name": "Travel pillow",
+      "categoryId": "cat-sleep-and-comfort",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-prescription-medication",
+      "name": "Prescription medication",
+      "categoryId": "cat-medicines-and-first-aid",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-painkillers",
+      "name": "Painkillers",
+      "categoryId": "cat-medicines-and-first-aid",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-antacid",
+      "name": "Antacid",
+      "categoryId": "cat-medicines-and-first-aid",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-plasters",
+      "name": "Plasters",
+      "categoryId": "cat-medicines-and-first-aid",
+      "order": 4,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-rehydration-sachets",
+      "name": "Rehydration sachets",
+      "categoryId": "cat-medicines-and-first-aid",
+      "order": 5,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-daily-vitamins",
+      "name": "Daily vitamins",
+      "categoryId": "cat-medicines-and-first-aid",
+      "order": 6,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-snacks-for-the-journey",
+      "name": "Snacks for the journey",
+      "categoryId": "cat-food-drink-and-gifts",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-reusable-water-bottle",
+      "name": "Reusable water bottle",
+      "categoryId": "cat-food-drink-and-gifts",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-gifts-for-hosts",
+      "name": "Gifts for hosts",
+      "categoryId": "cat-food-drink-and-gifts",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-phone-charger",
+      "name": "Phone charger",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 1,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": true,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-watch-or-fitness-tracker-charger",
+      "name": "Watch or fitness tracker charger",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 2,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": true,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-laptop",
+      "name": "Laptop",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 3,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-laptop-charger",
+      "name": "Laptop charger",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 4,
+      "tagIds": [],
+      "defaultOn": false,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-power-bank",
+      "name": "Power bank",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 5,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": true,
+      "archived": false
+    },
+    {
+      "id": "item-wireless-headphones",
+      "name": "Wireless headphones",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 6,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": true,
+      "keepInCabin": true,
+      "archived": false
+    },
+    {
+      "id": "item-travel-adapter",
+      "name": "Travel adapter",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 7,
+      "tagIds": [
+        "tag-borders"
+      ],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    },
+    {
+      "id": "item-book-or-e-reader",
+      "name": "Book or e-reader",
+      "categoryId": "cat-tech-and-chargers",
+      "order": 8,
+      "tagIds": [],
+      "defaultOn": true,
+      "packLast": false,
+      "keepInCabin": false,
+      "archived": false
+    }
+  ],
+  "taskTemplates": [
+    {
+      "id": "task-check-in-for-flight",
+      "name": "Check in for flight",
+      "tagIds": [
+        "tag-flying"
+      ],
+      "order": 1,
+      "archived": false
+    },
+    {
+      "id": "task-save-boarding-passes",
+      "name": "Save boarding passes",
+      "tagIds": [
+        "tag-flying"
+      ],
+      "order": 2,
+      "archived": false
+    },
+    {
+      "id": "task-check-airline-power-bank-rules",
+      "name": "Check airline power bank rules",
+      "tagIds": [
+        "tag-flying"
+      ],
+      "order": 3,
+      "archived": false
+    },
+    {
+      "id": "task-check-passport-expiry",
+      "name": "Check passport expiry",
+      "tagIds": [
+        "tag-borders"
+      ],
+      "order": 4,
+      "archived": false
+    }
+  ],
+  "trips": [],
+  "bags": [],
+  "tripItems": [],
+  "occasions": [],
+  "tripTasks": []
+}
