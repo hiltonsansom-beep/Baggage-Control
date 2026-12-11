@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { theme } from '../theme';
 import { Illustration, ILLUSTRATIONS } from './illustrations';
-import { welcomePages, type IllustrationName } from './welcome';
+import { tourPages, welcomePages, type IllustrationName } from './welcome';
 
 const names = Object.keys(ILLUSTRATIONS) as IllustrationName[];
 const markup = (name: IllustrationName) => renderToStaticMarkup(createElement(Illustration, { name }));
@@ -13,10 +13,30 @@ const markup = (name: IllustrationName) => renderToStaticMarkup(createElement(Il
 const colours = (svg: string) => [...svg.matchAll(/\b(?:fill|stroke|stop-color|color)="([^"]*)"/g)].map((m) => m[1]);
 
 describe('the welcome screen’s illustrations', () => {
-  it('are the six the pages use: a checklist, tags, a bag with a warning mark, a calendar, a saved file and a suitcase', () => {
-    expect(names.sort()).toEqual(['bagWarning', 'calendar', 'checklist', 'savedFile', 'suitcase', 'tags']);
-    const used = [...welcomePages('choices'), ...welcomePages('done')].map((p) => p.illustration);
+  it('are the ten the pages use: the original six, then a document with a suitcase, selected rows, two suitcases and labelled boxes', () => {
+    expect(names.sort()).toEqual([
+      'bagWarning',
+      'calendar',
+      'checklist',
+      'documentSuitcase',
+      'labelledBoxes',
+      'savedFile',
+      'selectedRows',
+      'suitcase',
+      'tags',
+      'twoSuitcases',
+    ]);
+    const used = [...tourPages('help', 'choices'), ...tourPages('help', 'done')].map((p) => p.illustration);
     expect(new Set(used)).toEqual(new Set(names));
+  });
+
+  it('first launch still uses only the original six drawings', () => {
+    const used = [...welcomePages('choices'), ...welcomePages('done')].map((p) => p.illustration);
+    expect(new Set(used)).toEqual(new Set(['checklist', 'tags', 'bagWarning', 'calendar', 'savedFile', 'suitcase']));
+  });
+
+  it('the four extra pages each have their own new drawing, in order', () => {
+    expect(tourPages('help', 'done').slice(5, 9).map((p) => p.illustration)).toEqual(['documentSuitcase', 'selectedRows', 'twoSuitcases', 'labelledBoxes']);
   });
 
   it.each(names)('%s uses only colours from src/theme.ts', (name) => {
@@ -31,6 +51,18 @@ describe('the welcome screen’s illustrations', () => {
   it.each(names)('%s draws its shapes in Soft Sage, as "Look" says', (name) => {
     expect(colours(markup(name))).toContain(theme.color.accentSoft);
   });
+
+  it.each(['documentSuitcase', 'selectedRows', 'twoSuitcases', 'labelledBoxes'] as const)(
+    '%s is a real drawing: several shapes, more than one theme colour, on the shared Sand Hairline backdrop',
+    (name) => {
+      const svg = markup(name);
+      expect((svg.match(/<(?:rect|path|circle)\b/g) ?? []).length).toBeGreaterThan(8);
+      expect(new Set(colours(svg)).size).toBeGreaterThan(2);
+      // Every drawing starts with the same soft round backdrop.
+      const backdrop = svg.match(/<circle cx="80" cy="60" r="54" fill="([^"]*)"/);
+      expect(backdrop?.[1]).toBe(theme.color.border);
+    },
+  );
 
   it('uses Muted Terracotta only for the warning mark, on the bag', () => {
     for (const name of names) {

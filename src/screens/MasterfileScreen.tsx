@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { ChoiceSheet, type Choice } from '../components/ChoiceSheet';
 import { ImportBackup } from '../components/ImportBackup';
 import { ItemEditor } from '../components/ItemEditor';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { db } from '../db/db';
 import type { MasterItem } from '../db/types';
 import { addTagToItems, countWithTag, moveItemsToCategory, removeTagFromItems } from '../masterfile/bulk';
@@ -88,9 +89,9 @@ export function MasterfileScreen() {
   if (isEmpty) {
     return (
       <>
-        <header className="screen-header">
+        <ScreenHeader>
           <h1>Masterfile</h1>
-        </header>
+        </ScreenHeader>
         <div className="card stack">
           <h2>Nothing here yet</h2>
           <p className="muted">
@@ -203,10 +204,10 @@ export function MasterfileScreen() {
 
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <h1>{view === 'active' ? 'Masterfile' : 'Archived items'}</h1>
         <p className="muted">{summary}</p>
-      </header>
+      </ScreenHeader>
 
       {message && (
         <p className={message.problem ? 'notice warn' : 'notice'} role={message.problem ? 'alert' : 'status'}>

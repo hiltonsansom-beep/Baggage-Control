@@ -4,6 +4,7 @@
 // src/trips/taskStore.ts; this file only arranges them on screen.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { TaskTemplateSheet } from '../components/TaskTemplateSheet';
 import { db } from '../db/db';
 import type { TaskTemplate } from '../db/types';
@@ -68,12 +69,12 @@ export function TaskLibraryScreen() {
 
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <h1>{view === 'active' ? 'Task library' : 'Archived tasks'}</h1>
         <p className="muted">
           {view === 'active' ? plural(active.length, 'task', 'tasks') : plural(archived.length, 'archived task', 'archived tasks')}
         </p>
-      </header>
+      </ScreenHeader>
 
       {message && (
         <p className={message.problem ? 'notice warn' : 'notice'} role={message.problem ? 'alert' : 'status'}>

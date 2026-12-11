@@ -5,6 +5,7 @@ import { EXAMPLE_LIST } from '../backup/starterList';
 import { CategoryManager } from '../components/CategoryManager';
 import { ExportBackup } from '../components/ExportBackup';
 import { ImportBackup } from '../components/ImportBackup';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { TagManager } from '../components/TagManager';
 import { db } from '../db/db';
 import { requestPersistence, type PersistenceResult } from '../storage/persistence';
@@ -45,7 +46,7 @@ export function SettingsScreen({
 }: {
   /** Open straight at the import screen, as the welcome screen's Import a backup does. */
   startWithImport?: boolean;
-  /** How Baggage Control works: reopens the welcome screen. */
+  /** How Baggage Control works: opens the help tour at its first page. */
   onOpenWelcome: () => void;
 }) {
   const [persistence, setPersistence] = useState<PersistenceResult | null>(null);
@@ -78,7 +79,7 @@ export function SettingsScreen({
     const example = importOpen === 'example';
     return (
       <>
-        <header className="screen-header">
+        <ScreenHeader>
           <button type="button" className="button secondary back" onClick={() => showImport(null)}>
             Back to Settings
           </button>
@@ -88,7 +89,7 @@ export function SettingsScreen({
               ? 'Replace everything on this phone, trips included, with the example list: general items, categories, tags and tasks to make your own.'
               : 'Replace everything on this phone with the contents of a backup file.'}
           </p>
-        </header>
+        </ScreenHeader>
         {example ? (
           <ImportBackup key="example" chooseLabel="Use the example list" bundled={EXAMPLE_LIST} />
         ) : (
@@ -103,10 +104,10 @@ export function SettingsScreen({
 
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <h1>Settings</h1>
         <p className="muted small">{VERSION_LABEL}</p>
-      </header>
+      </ScreenHeader>
 
       <section className="group">
         <h2 className="group-title">Storage</h2>
@@ -168,7 +169,7 @@ export function SettingsScreen({
       <section className="group">
         <h2 className="group-title">Help</h2>
         <div className="card stack">
-          <p className="muted">A short tour of the app, the same one a new phone starts with.</p>
+          <p className="muted">A short tour of the app. The question mark at the top of every screen opens it too, at the page for that screen.</p>
           <button type="button" className="button secondary" onClick={onOpenWelcome}>
             How Baggage Control works
           </button>

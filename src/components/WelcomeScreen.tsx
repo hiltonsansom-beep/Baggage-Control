@@ -1,26 +1,45 @@
-// The welcome screen (SPEC.md, "Friend-ready"): six short pages, each with an
-// illustration, a title, one or two sentences, Next and Skip. On a phone with no
-// data the last page offers three ways to start; otherwise only Done (rule 21).
-// The pages and the choices are in src/welcome/welcome.ts; this file shows them.
+// The welcome screen and the help tour (SPEC.md, "Friend-ready" and "Help"): short
+// pages, each with an illustration, a title and one or two sentences. Next goes on,
+// Back goes back (every page but the first), and Close leaves the help tour. At first
+// launch Skip does what Close does for the help tour. On a phone with no data the
+// last page offers three ways to start; otherwise only Done (rule 21).
+// The pages, the buttons on each and the choices are in src/welcome/welcome.ts;
+// this file shows them.
 import { useEffect, useId, useRef, useState } from 'react';
 import { saveFailureMessage } from '../storage/errors';
 import { Illustration } from '../welcome/illustrations';
-import { lastPageActions, welcomePages, type LastPageOffer, type WelcomeChoice } from '../welcome/welcome';
+import {
+  lastPageActions,
+  tourButtons,
+  tourPages,
+  type LastPageOffer,
+  type TourMode,
+  type WelcomeChoice,
+} from '../welcome/welcome';
 
 export function WelcomeScreen({
+  mode,
   offer,
+  startIndex = 0,
   onChoose,
+  onFinish,
   onClose,
 }: {
+  /** First launch (six pages, Skip) or the help tour (ten pages, Close). */
+  mode: TourMode;
   /** What the last page offers, fixed when the screen opens. */
   offer: LastPageOffer;
+  /** The page the tour opens at: the page for the screen the Help button was on. */
+  startIndex?: number;
   /** One of the three choices. A failure throws, and its message shows on the page. */
   onChoose: (choice: WelcomeChoice) => Promise<void>;
-  /** Skip or Done. */
+  /** Skip or Done: the welcome screen is completed. */
+  onFinish: () => void;
+  /** Close, in the help tour: leave it, changing nothing. */
   onClose: () => void;
 }) {
-  const pages = welcomePages(offer);
-  const [index, setIndex] = useState(0);
+  const pages = tourPages(mode, offer);
+  const [index, setIndex] = useState(startIndex);
   // The choice being carried out, if any.
   const [busy, setBusy] = useState<WelcomeChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +58,7 @@ export function WelcomeScreen({
   }, [index]);
 
   const page = pages[index];
-  const last = index === pages.length - 1;
+  const buttons = tourButtons(mode, index, pages.length);
 
   async function choose(choice: WelcomeChoice) {
     setBusy(choice);
@@ -54,11 +73,28 @@ export function WelcomeScreen({
 
   return (
     <section className="welcome" aria-labelledby={titleId}>
-      <Illustration name={page.illustration} />
-      <header className="screen-header">
+      {/* Back, the page number and Close share one row, so a page is only a row taller than it would be without them. */}
+      <div className="welcome-nav">
+        {buttons.back ? (
+          <button type="button" className="button secondary compact" disabled={busy !== null} onClick={() => setIndex(index - 1)}>
+            Back
+          </button>
+        ) : (
+          <span />
+        )}
         <p className="muted small">
           {index + 1} of {pages.length}
         </p>
+        {buttons.close ? (
+          <button type="button" className="button secondary compact" disabled={busy !== null} onClick={onClose}>
+            Close
+          </button>
+        ) : (
+          <span />
+        )}
+      </div>
+      <Illustration name={page.illustration} />
+      <header className="screen-header">
         <h1 id={titleId} ref={title} tabIndex={-1}>
           {page.title}
         </h1>
@@ -72,25 +108,25 @@ export function WelcomeScreen({
       )}
 
       <div className="stack">
-        {!last && (
-          <>
-            <button type="button" className="button primary" onClick={() => setIndex(index + 1)}>
-              Next
-            </button>
-            <button type="button" className="button secondary" onClick={onClose}>
-              Skip
-            </button>
-          </>
+        {buttons.next && (
+          <button type="button" className="button primary" onClick={() => setIndex(index + 1)}>
+            Next
+          </button>
+        )}
+        {buttons.skip && (
+          <button type="button" className="button secondary" onClick={onFinish}>
+            Skip
+          </button>
         )}
         {/* Rule 21: the three choices on a phone with no data, otherwise only Done. */}
-        {last &&
+        {buttons.last &&
           lastPageActions(offer).map(({ label, choice }, i) => (
             <button
               key={label}
               type="button"
               className={i === 0 ? 'button primary' : 'button secondary'}
               disabled={busy !== null}
-              onClick={() => (choice === null ? onClose() : void choose(choice))}
+              onClick={() => (choice === null ? onFinish() : void choose(choice))}
             >
               {choice === 'example' && busy === 'example' ? 'Unpacking…' : label}
             </button>

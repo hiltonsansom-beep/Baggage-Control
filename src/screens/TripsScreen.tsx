@@ -2,6 +2,7 @@
 // trips below with no count, and a New trip button. Also routes to a single
 // trip and to the New and Edit forms.
 import { useLiveQuery } from 'dexie-react-hooks';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { db } from '../db/db';
 import type { Trip, TripItem } from '../db/types';
 import { isLive } from '../rules/context';
@@ -47,10 +48,10 @@ function TripList({ go }: { go: (route: TripsRoute) => void }) {
 
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <h1>Baggage Control</h1>
         <p className="muted">Trips</p>
-      </header>
+      </ScreenHeader>
 
       <button type="button" className="button primary" onClick={() => go({ name: 'new' })}>
         New trip

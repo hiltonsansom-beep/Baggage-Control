@@ -4,6 +4,7 @@
 // when the trip already has a generic line for the same master item).
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { Sheet } from '../components/Sheet';
 import { db } from '../db/db';
 import type { Category, MasterItem, Occasion } from '../db/types';
@@ -42,13 +43,13 @@ export function AddOccasionItemScreen({ tripId, occasionId, go }: { tripId: stri
 
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <button type="button" className="button secondary back" onClick={backToOccasions}>
           Back to occasions
         </button>
         <h1>Add item</h1>
         <p className="muted">{formatOccasionLabel(occasion)}</p>
-      </header>
+      </ScreenHeader>
 
       {notice && (
         <p className="notice" role="status">

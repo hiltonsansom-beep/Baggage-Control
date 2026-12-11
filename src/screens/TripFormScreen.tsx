@@ -2,6 +2,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { FlyingOfferSheet } from '../components/FlyingOfferSheet';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { TripForm } from '../components/TripForm';
 import { db } from '../db/db';
 import { liveContext } from '../rules/context';
@@ -25,12 +26,12 @@ export function NewTripScreen({ go }: { go: (route: TripsRoute) => void }) {
   const activityTags = data.tags.filter((t) => !t.archived).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <button type="button" className="button secondary back" onClick={() => go({ name: 'list' })}>
           Back to trips
         </button>
         <h1>New trip</h1>
-      </header>
+      </ScreenHeader>
       <TripForm
         initial={emptyTripDraft(todayLocal())}
         tags={activityTags}
@@ -54,12 +55,17 @@ export function EditTripScreen({ tripId, go }: { tripId: string; go: (route: Tri
   if (!data) return null;
   if (!data.trip) {
     return (
-      <div className="card stack">
-        <p className="muted">This trip is no longer here.</p>
-        <button type="button" className="button primary" onClick={() => go({ name: 'list' })}>
-          Back to trips
-        </button>
-      </div>
+      <>
+        <ScreenHeader>
+          <h1>Edit trip</h1>
+        </ScreenHeader>
+        <div className="card stack">
+          <p className="muted">This trip is no longer here.</p>
+          <button type="button" className="button primary" onClick={() => go({ name: 'list' })}>
+            Back to trips
+          </button>
+        </div>
+      </>
     );
   }
   const trip = data.trip;
@@ -68,12 +74,12 @@ export function EditTripScreen({ tripId, go }: { tripId: string; go: (route: Tri
   const carried = draftFromTrip(trip).activeTagIds.filter((id) => !known.has(id));
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <button type="button" className="button secondary back" onClick={() => go({ name: 'trip', id: tripId, tab: 'packing' })}>
           Back to trip
         </button>
         <h1>Edit trip</h1>
-      </header>
+      </ScreenHeader>
       <TripForm
         initial={draftFromTrip(trip)}
         tags={activityTags}

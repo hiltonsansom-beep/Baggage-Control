@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { BagsTab } from '../components/BagsTab';
 import { OccasionsTab } from '../components/OccasionsTab';
 import { PackingTab } from '../components/PackingTab';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { Sheet } from '../components/Sheet';
 import { TasksTab } from '../components/TasksTab';
 import { db } from '../db/db';
@@ -72,7 +73,7 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
 
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <button type="button" className="button secondary back" onClick={() => go({ name: 'list' })}>
           Back to trips
         </button>
@@ -81,7 +82,7 @@ export function TripScreen({ tripId, tab, message, go }: { tripId: string; tab: 
         <p className="muted small">
           {formatDateRange(trip)} · {nightsLabel(trip)}
         </p>
-      </header>
+      </ScreenHeader>
 
       {message && (
         <p className="notice" role="status">
