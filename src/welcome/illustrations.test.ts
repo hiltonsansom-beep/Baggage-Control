@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { theme } from '../theme';
 import { Illustration, ILLUSTRATIONS } from './illustrations';
-import { tourPages, welcomePages, type IllustrationName } from './welcome';
+import { tourPages, type IllustrationName } from './welcome';
 
 const names = Object.keys(ILLUSTRATIONS) as IllustrationName[];
 const markup = (name: IllustrationName) => renderToStaticMarkup(createElement(Illustration, { name }));
@@ -26,17 +26,18 @@ describe('the welcome screen’s illustrations', () => {
       'tags',
       'twoSuitcases',
     ]);
-    const used = [...tourPages('help', 'choices'), ...tourPages('help', 'done')].map((p) => p.illustration);
+    const used = [...tourPages('choices'), ...tourPages('done')].map((p) => p.illustration);
     expect(new Set(used)).toEqual(new Set(names));
   });
 
-  it('first launch still uses only the original six drawings', () => {
-    const used = [...welcomePages('choices'), ...welcomePages('done')].map((p) => p.illustration);
-    expect(new Set(used)).toEqual(new Set(['checklist', 'tags', 'bagWarning', 'calendar', 'savedFile', 'suitcase']));
+  it('the first launch uses all ten drawings too, since it shows the same pages as the help tour', () => {
+    const used = tourPages('choices').map((p) => p.illustration);
+    expect(used).toHaveLength(10);
+    expect(new Set(used)).toEqual(new Set(names));
   });
 
   it('the four extra pages each have their own new drawing, in order', () => {
-    expect(tourPages('help', 'done').slice(5, 9).map((p) => p.illustration)).toEqual(['documentSuitcase', 'selectedRows', 'twoSuitcases', 'labelledBoxes']);
+    expect(tourPages('done').slice(5, 9).map((p) => p.illustration)).toEqual(['documentSuitcase', 'selectedRows', 'twoSuitcases', 'labelledBoxes']);
   });
 
   it.each(names)('%s uses only colours from src/theme.ts', (name) => {

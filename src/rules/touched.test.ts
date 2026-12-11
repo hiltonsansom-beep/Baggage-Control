@@ -25,10 +25,22 @@ describe('rule 3: touched trip items', () => {
     ['quantity', { quantity: 3 }],
     ['bag', { bagId: 'bag-1' }],
     ['category', { categoryId: 'cat-docs' }],
+    ['name, on a one-off line (rule 25)', { name: 'A different name' }],
     ['note', { note: 'The blue one' }],
     ['to-buy flag', { toBuy: true }],
   ])('becomes touched when its %s changes', (_label, patch) => {
     expect(updateTripItem(freshItem(), patch, LATER).touched).toBe(true);
+  });
+
+  it('a one-off line that is renamed becomes touched, even when it was not before, and is rewritten', () => {
+    const oneOff: TripItem = { ...freshItem(), masterItemId: null, name: 'Test one-off', touched: false };
+    const renamed = updateTripItem(oneOff, { name: 'Renamed one-off' }, LATER);
+    expect(renamed).toMatchObject({ name: 'Renamed one-off', touched: true, updatedAt: LATER });
+  });
+
+  it('is not touched, and not rewritten, when the name is set to what it already is', () => {
+    const oneOff: TripItem = { ...freshItem(), masterItemId: null, name: 'Test one-off', touched: false };
+    expect(updateTripItem(oneOff, { name: 'Test one-off' }, LATER)).toBe(oneOff);
   });
 
   it('is not touched by changes to other fields', () => {

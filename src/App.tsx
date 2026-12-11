@@ -121,7 +121,7 @@ export function App({ updates }: { updates: Updates }) {
         <WelcomeScreen
           mode={tour.mode}
           offer={tour.offer}
-          startIndex={startPageIndex(tourPages(tour.mode, tour.offer), tour.topic)}
+          startIndex={startPageIndex(tourPages(tour.offer), tour.topic)}
           onChoose={chooseStart}
           onFinish={finishWelcome}
           onClose={closeHelp}

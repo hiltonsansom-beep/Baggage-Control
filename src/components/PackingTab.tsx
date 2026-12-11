@@ -1,9 +1,10 @@
 // The Packing tab (SPEC.md, Screens and "Packing tab behaviour"): the
 // checklist in category view or bag view, with ticking, hide-ticked, search,
 // filters, counts and the cabin warning, plus select mode, Remove for a category
-// group and Undo (SPEC.md, "Bulk actions on the Packing tab in phase 7b"). All
-// grouping and filtering is done by buildPackingView in src/rules/packingView.ts
-// and every bulk decision by src/rules/packingBulk.ts; this file arranges them.
+// group and Undo (SPEC.md, "Bulk actions on the Packing tab in phase 7b"), and groups
+// that collapse (rule 26). All grouping and filtering is done by buildPackingView in
+// src/rules/packingView.ts, every bulk decision by src/rules/packingBulk.ts and every
+// collapse decision by src/rules/packingCollapse.ts; this file arranges them.
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
 import type { Bag, Category, MasterItem, Occasion, Tag, Trip, TripItem } from '../db/types';
@@ -16,6 +17,7 @@ import { BAG_KIND_LABEL } from '../rules/bagEdit';
 import { hasCabinWarning } from '../rules/cabin';
 import { lineText } from '../rules/lineText';
 import { BULK_UNDO_MS, onScreenLineIds, selectedOnScreen } from '../rules/packingBulk';
+import { collapseGroups, expandGroups, toggleGroup } from '../rules/packingCollapse';
 import {
   buildPackingView,
   isFilteringPacking,
@@ -25,11 +27,13 @@ import {
   type PackingGroup,
   type PackingMode,
 } from '../rules/packingView';
+import { readCollapsedGroups, writeCollapsedGroups } from '../screens/collapsedGroups';
 import { recallPackingUi, rememberPackingUi, type PackingUi } from '../screens/packingUi';
 import type { TripsRoute } from '../screens/tripsRoute';
 import { saveFailureMessage } from '../storage/errors';
 import { ChoiceSheet } from './ChoiceSheet';
 import { ItemSheetFlow } from './ItemSheetFlow';
+import { PackingGroupHead } from './PackingGroupHead';
 import { CABIN_WARNING_TEXT } from './TripItemSheet';
 
 export function PackingTab({
@@ -56,6 +60,13 @@ export function PackingTab({
 }) {
   const [ui, setUi] = useState<PackingUi>(() => recallPackingUi(trip.id));
   useEffect(() => rememberPackingUi(trip.id, ui), [trip.id, ui]);
+
+  // Rule 26: the collapsed groups are kept on the phone, per trip, so they survive closing the app.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => readCollapsedGroups(trip.id));
+  function changeCollapsed(next: ReadonlySet<string>) {
+    setCollapsed(next);
+    writeCollapsedGroups(trip.id, next);
+  }
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; problem: boolean } | null>(null);
@@ -141,7 +152,11 @@ export function PackingTab({
     filter,
     hideTicked: ui.hideTicked,
     lingering,
+    collapsed,
   });
+  // While a search or filter is on, every group is shown (all groups on screen match) and the controls are off (rule 26).
+  // Otherwise the groups on screen are all of the view's groups, so they are the ones Collapse all and Expand all cover.
+  const groupKeys = groups.map((g) => g.key);
 
   const lookup = {
     categoryName: (id: string) => categories.find((c) => c.id === id)?.name ?? 'No category',
@@ -303,33 +318,21 @@ export function PackingTab({
     const nothingShown = group.lines.length === 0 && group.lastLines.length === 0;
     return (
       <section key={group.key} className="group">
-        <div className="group-head">
-          <h2 className="group-title">
-            <span>{group.title}</span>
-            <span className="group-counts">
-              {group.warnings > 0 && <span className="warn-text small">{plural(group.warnings, 'cabin warning', 'cabin warnings')}</span>}
-              <span className="count">
-                {group.packed} of {group.total}
-              </span>
-            </span>
-          </h2>
-          {!selecting && group.categoryId !== null && (
-            <button
-              type="button"
-              className="button secondary compact warn-text"
-              aria-label={`Remove ${group.title}`}
-              onClick={() => removeCategory(group.categoryId!, group.title)}
-            >
-              Remove
-            </button>
-          )}
-        </div>
-        <ul className="card list">
-          {group.lines.map(renderLine)}
-          {group.lastLines.length > 0 && <li className="list-divider">Pack last</li>}
-          {group.lastLines.map(renderLine)}
-          {nothingShown && <li className="list-note muted small">Ticked lines are hidden.</li>}
-        </ul>
+        <PackingGroupHead
+          group={group}
+          toggleOff={filtering}
+          showRemove={!selecting && group.categoryId !== null}
+          onToggle={() => changeCollapsed(toggleGroup(collapsed, group.key))}
+          onRemove={() => removeCategory(group.categoryId!, group.title)}
+        />
+        {!group.collapsed && (
+          <ul className="card list">
+            {group.lines.map(renderLine)}
+            {group.lastLines.length > 0 && <li className="list-divider">Pack last</li>}
+            {group.lastLines.map(renderLine)}
+            {nothingShown && <li className="list-note muted small">Ticked lines are hidden.</li>}
+          </ul>
+        )}
       </section>
     );
   }
@@ -476,7 +479,17 @@ export function PackingTab({
           <p className="muted">Nothing matches. Try fewer filters, or a shorter search.</p>
         </div>
       ) : (
-        groups.map(renderGroup)
+        <>
+          <div className="button-row">
+            <button type="button" className="button secondary" disabled={filtering} onClick={() => changeCollapsed(collapseGroups(collapsed, groupKeys))}>
+              Collapse all
+            </button>
+            <button type="button" className="button secondary" disabled={filtering} onClick={() => changeCollapsed(expandGroups(collapsed, groupKeys))}>
+              Expand all
+            </button>
+          </div>
+          {groups.map(renderGroup)}
+        </>
       )}
 
       {openItem && (

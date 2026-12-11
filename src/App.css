@@ -279,6 +279,7 @@ button:disabled {
 .chip-toggle:focus-visible,
 .choice:focus-visible,
 .help-button:focus-visible,
+.group-toggle:focus-visible,
 .tick:focus-visible {
   outline: var(--border-strong) solid var(--color-accent);
   outline-offset: var(--focus-offset);
@@ -764,6 +765,48 @@ textarea.input {
 .group-head .group-title {
   flex: 1;
   min-width: 0;
+}
+
+/* ---- Collapse and rename: a group heading that collapses (rule 26) ---- */
+
+/* The arrow, the title and the count are one button, at least a touch target tall */
+.group-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-arrow {
+  flex: none;
+  width: var(--space-m);
+  height: var(--space-m);
+  color: var(--color-text-muted);
+}
+
+/* While a search or filter holds every group open the heading is off, but stays easy to read: only its arrow is dimmed */
+.group-toggle:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.group-toggle:disabled .group-arrow {
+  opacity: 0.5;
 }
 
 /* The message after a bulk action, with Undo. Fixed just above the tab bar (the bar is a touch target

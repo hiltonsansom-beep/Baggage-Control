@@ -1,7 +1,8 @@
 // What the Packing tab is showing: the view, the hide-ticked toggle, search and
 // filters. Kept per trip for as long as the app stays open, so going to the
 // Bags tab or Add to trip and coming back does not reset it. It is only
-// remembered in memory: a fresh launch starts from the defaults.
+// remembered in memory: a fresh launch starts from the defaults. The one exception,
+// which groups are collapsed, is kept on the phone instead (src/screens/collapsedGroups.ts).
 import { NO_PACKING_FILTER, type PackingFilter, type PackingMode } from '../rules/packingView';
 
 export interface PackingUi {

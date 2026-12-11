@@ -13,6 +13,7 @@ import { replaceAllData } from '../backup/importBackup';
 import { db } from '../db/db';
 import type { ListName } from '../db/types';
 import { LIST_NAMES } from '../db/types';
+import { saveFailureMessage } from '../storage/errors';
 import { ExportBackup } from './ExportBackup';
 
 const LIST_LABELS: Record<ListName, string> = {
@@ -36,11 +37,11 @@ export function ImportBackup({
   /** Called with the imported counts once the data has been replaced. */
   onImported?: (counts: RecordCounts) => void;
   /**
-   * A file that comes with the app, such as the example list. It is chosen as soon
-   * as the screen opens, in place of a file from the phone, and then takes the
-   * same steps. After Cancel, the button chooses it again.
+   * A file that comes with the app, such as the example list. It is loaded and
+   * chosen as soon as the screen opens, in place of a file from the phone, and then
+   * takes the same steps. After Cancel, the button chooses it again.
    */
-  bundled?: { fileName: string; text: string };
+  bundled?: { fileName: string; load: () => Promise<string> };
 }) {
   const [state, dispatch] = useReducer(importFlow, IMPORT_START);
   const inputId = useId();
@@ -53,15 +54,28 @@ export function ImportBackup({
     dispatch(fileChosen(fileName, text, isEmpty !== true, new Date().toISOString()));
   }
 
-  function chooseBundled() {
+  async function chooseBundled() {
     if (!bundled) return;
     bundledChosen.current = true;
-    choose(bundled.fileName, bundled.text);
+    let text: string;
+    try {
+      text = await bundled.load();
+    } catch (e) {
+      // The file could not be loaded: say so, as for a file that cannot be read. The button tries again.
+      dispatch({
+        type: 'fileChosen',
+        fileName: bundled.fileName,
+        result: { ok: false, errors: [saveFailureMessage(e)] },
+        phoneHasData: isEmpty !== true,
+      });
+      return;
+    }
+    choose(bundled.fileName, text);
   }
 
   // The bundled file is chosen once, as soon as it is known whether the phone holds data.
   useEffect(() => {
-    if (bundled && !bundledChosen.current && isEmpty !== undefined) chooseBundled();
+    if (bundled && !bundledChosen.current && isEmpty !== undefined) void chooseBundled();
   });
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
@@ -95,7 +109,7 @@ export function ImportBackup({
   }
 
   const chooser = bundled ? (
-    <button type="button" className="button primary" onClick={chooseBundled}>
+    <button type="button" className="button primary" onClick={() => void chooseBundled()}>
       {chooseLabel}
     </button>
   ) : (

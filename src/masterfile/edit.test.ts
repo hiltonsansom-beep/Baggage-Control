@@ -15,7 +15,9 @@ import {
   restoreItem,
   updateMasterItem,
   validateDraft,
+  validateItemName,
 } from './edit';
+import { validateOneOff } from '../rules/addToTrip';
 
 const { masterItems, categories } = fixtureRecords();
 const categoryIds = categories.map((c) => c.id);
@@ -75,6 +77,31 @@ describe('validating an item', () => {
     expect(validateDraft({ ...emptyDraft('cat-docs'), name: '   ' }, categoryIds)).toMatch(/name/);
     expect(validateDraft({ ...emptyDraft('cat-gone'), name: 'Visa' }, categoryIds)).toMatch(/category/);
     expect(validateDraft({ ...emptyDraft('cat-docs'), name: 'x'.repeat(MAX_NAME_LENGTH + 1) }, categoryIds)).toMatch(/characters/);
+  });
+});
+
+describe('the one name check (rule 25: a one-off line’s name follows the same rules)', () => {
+  it('needs a name that is not empty or blank, and at most 60 characters once trimmed', () => {
+    expect(validateItemName('Visa')).toBeNull();
+    expect(validateItemName('  Visa  ')).toBeNull();
+    expect(validateItemName('x'.repeat(MAX_NAME_LENGTH))).toBeNull();
+    expect(validateItemName(`  ${'x'.repeat(MAX_NAME_LENGTH)}  `)).toBeNull();
+    expect(validateItemName('')).toBe('Give the item a name.');
+    expect(validateItemName('   ')).toBe('Give the item a name.');
+    expect(validateItemName('x'.repeat(MAX_NAME_LENGTH + 1))).toBe(`Keep the name to ${MAX_NAME_LENGTH} characters or fewer.`);
+  });
+
+  it('is the check validateDraft makes, and the check a one-off line from Add to trip gets, so none can drift apart', () => {
+    for (const name of ['', '   ', 'Visa', 'x'.repeat(MAX_NAME_LENGTH + 1)]) {
+      const problem = validateItemName(name);
+      expect(validateDraft({ ...emptyDraft('cat-docs'), name }, ['cat-docs'])).toBe(problem);
+      expect(validateOneOff(name, 'cat-docs', ['cat-docs'])).toBe(problem);
+    }
+  });
+
+  it('is checked before the category, as it always was', () => {
+    expect(validateDraft({ ...emptyDraft('cat-gone'), name: '' }, ['cat-docs'])).toBe('Give the item a name.');
+    expect(validateDraft({ ...emptyDraft('cat-gone'), name: 'Visa' }, ['cat-docs'])).toBe('Choose a category.');
   });
 });
 

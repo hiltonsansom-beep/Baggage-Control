@@ -2,7 +2,7 @@
 // the trip, one-off lines, restoring removed lines, and saving a one-off to the
 // masterfile.
 import type { Category, MasterItem, Occasion, TripItem } from '../db/types';
-import { emptyDraft, validateDraft } from '../masterfile/edit';
+import { emptyDraft, validateDraft, type ItemDraft } from '../masterfile/edit';
 import { groupByCategory } from '../masterfile/filter';
 import { compareNames } from '../masterfile/itemOrder';
 import { matchesSearch } from '../masterfile/search';
@@ -286,6 +286,15 @@ export function oneOffTripItem(tripId: string, name: string, categoryId: string,
     touched: true,
     removedByUser: false,
   };
+}
+
+/**
+ * Rule 12: what the item editor starts with when a one-off line is saved to the masterfile. It has the
+ * line's current name (rule 25) and the line's category, or the first category that is not archived
+ * when the line's own is archived or gone (rule 20).
+ */
+export function saveToMasterfileDraft(item: Pick<TripItem, 'categoryId'>, name: string, choosableIds: readonly string[]): ItemDraft {
+  return { ...emptyDraft(choosableIds.includes(item.categoryId) ? item.categoryId : (choosableIds[0] ?? '')), name };
 }
 
 /**
