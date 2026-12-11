@@ -1,5 +1,6 @@
-// The trip item sheet (SPEC.md, Screens): quantity, bag, category, to buy and note.
-// Rule 6: quantity defaults to 1.
+// The trip item sheet (SPEC.md, Screens): name (one-off lines only), quantity, bag, category,
+// to buy and note. Rule 6: quantity defaults to 1.
+import type { TripItem } from '../db/types';
 
 export const MAX_QUANTITY = 999;
 
@@ -13,7 +14,20 @@ export function parseQuantity(text: string): number | null {
   return value >= 1 && value <= MAX_QUANTITY ? value : null;
 }
 
+/**
+ * Rule 25: only a one-off line, which has no master item, can be renamed on a trip. A line linked
+ * to a master item keeps the name it took from it (rule 2), so the sheet has no Name field for it.
+ */
+export function canRenameLine(item: Pick<TripItem, 'masterItemId'>): boolean {
+  return item.masterItemId === null;
+}
+
 export interface ItemDetails {
+  /**
+   * A one-off line's name (rule 25). Left out when the sheet has no Name field. A different name is
+   * refused on a line linked to a master item, and must pass the one-off name check on any other.
+   */
+  name?: string;
   quantity: number;
   /** null means unassigned. */
   bagId: string | null;

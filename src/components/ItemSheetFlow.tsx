@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { db } from '../db/db';
 import type { Bag, Category, MasterItem, Tag, Trip, TripItem } from '../db/types';
 import { choosableCategories } from '../masterfile/categoryManagement';
-import { emptyDraft } from '../masterfile/edit';
 import { moveMasterItemToCategoryInDb } from '../masterfile/store';
 import { selectableTags } from '../masterfile/tagManagement';
+import { saveToMasterfileDraft } from '../rules/addToTrip';
 import { liveContext } from '../rules/context';
 import { describeMasterfileMoved } from '../trips/format';
 import { masterItemToOffer, saveOneOffToMasterfile } from '../trips/itemStore';
@@ -39,6 +39,8 @@ export function ItemSheetFlow({
   onClose: () => void;
 }) {
   const [step, setStep] = useState<'item' | 'save'>('item');
+  // Rule 25: the name Save to masterfile starts with, as the sheet had it when Save to masterfile was tapped.
+  const [saveName, setSaveName] = useState(item.name);
   // Rule 22: set after a category change, when the master item could move too.
   const [asking, setAsking] = useState<{ master: MasterItem; categoryId: string } | null>(null);
   // Save to masterfile offers only categories that are not archived (rule 20).
@@ -67,10 +69,7 @@ export function ItemSheetFlow({
         categories={choosable}
         tags={selectableTags([...tags])}
         defaultCategoryId={item.categoryId}
-        initialDraft={{
-          ...emptyDraft(choosable.some((c) => c.id === item.categoryId) ? item.categoryId : (choosable[0]?.id ?? '')),
-          name: item.name,
-        }}
+        initialDraft={saveToMasterfileDraft(item, saveName, choosable.map((c) => c.id))}
         title="Save to masterfile"
         submitLabel="Save to masterfile"
         onSave={async (draft) => {
@@ -108,7 +107,14 @@ export function ItemSheetFlow({
         }
         onClose();
       }}
-      onSaveToMasterfile={item.masterItemId === null ? () => setStep('save') : undefined}
+      onSaveToMasterfile={
+        item.masterItemId === null
+          ? (name) => {
+              setSaveName(name);
+              setStep('save');
+            }
+          : undefined
+      }
       onRemoved={(name) => {
         // Every removed line can come back through Add to trip, whatever kind it is (rule 19).
         onNotice(`Removed “${name}”. Add to trip brings it back.`);

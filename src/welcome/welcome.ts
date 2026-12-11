@@ -33,7 +33,10 @@ export interface WelcomePage {
   topic?: HelpTopic;
 }
 
-/** The first-launch tour has the six pages. The help tour, opened from the Help button, adds four more. */
+/**
+ * The two ways the tour is shown. Both show the same ten pages (`tourPages`): at first launch with Skip
+ * and no Close, from the Help button or Settings with Close and no Skip.
+ */
 export type TourMode = 'launch' | 'help';
 
 /** What the last page offers: the three choices on a phone with no data, otherwise only Done (rule 21). */
@@ -73,7 +76,7 @@ const TOUR: readonly WelcomePage[] = [
   },
 ];
 
-/** The four pages only the help tour has. They sit between the pages above and the last page. */
+/** The four pages after the explanatory pages and before the last page. */
 const EXTRA_PAGES: readonly WelcomePage[] = [
   {
     illustration: 'documentSuitcase',
@@ -110,18 +113,12 @@ const LAST_PAGE: Record<LastPageOffer, WelcomePage> = {
   },
 };
 
-/** All six pages of the first-launch tour. Only the last depends on whether the phone holds data. */
-export function welcomePages(offer: LastPageOffer): WelcomePage[] {
-  return [...TOUR, LAST_PAGE[offer]];
-}
-
 /**
- * The pages of a tour. At first launch, the six pages. Opened from the Help
- * button or Settings, those pages with the four extra pages before the last, so
- * the last page, which follows rule 21, still ends the tour.
+ * The ten pages of the tour, in order: the five explanatory pages, the four extra pages, then the last
+ * page, which follows rule 21. The first launch and the Help button both use this one list.
  */
-export function tourPages(mode: TourMode, offer: LastPageOffer): WelcomePage[] {
-  return mode === 'launch' ? welcomePages(offer) : [...TOUR, ...EXTRA_PAGES, LAST_PAGE[offer]];
+export function tourPages(offer: LastPageOffer): WelcomePage[] {
+  return [...TOUR, ...EXTRA_PAGES, LAST_PAGE[offer]];
 }
 
 /** Where a tour opens: the page for the Help button's topic, or the first page when there is none. */
@@ -254,7 +251,8 @@ export async function chooseWelcomeStart(
   let outcome: WelcomeOutcome;
   switch (choice) {
     case 'example':
-      outcome = (await importIntoEmptyPhone(db, starterListRecords(now.toISOString())))
+      // Loaded first, outside the transaction: the write then checks the phone is empty in its own transaction (rule 21).
+      outcome = (await importIntoEmptyPhone(db, await starterListRecords(now.toISOString())))
         ? { kind: 'open', tab: 'masterfile', importScreen: false }
         : { kind: 'phoneHasData' };
       break;

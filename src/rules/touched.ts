@@ -5,7 +5,8 @@ export type TripItemPatch = Partial<Omit<TripItem, keyof SyncFields | 'tripId' |
 // addedByHand is set only when a task is added, never by a later edit.
 export type TripTaskPatch = Partial<Omit<TripTask, keyof SyncFields | 'tripId' | 'touched' | 'addedByHand'>>;
 
-const ITEM_TOUCHING_FIELDS = ['quantity', 'bagId', 'categoryId', 'note', 'toBuy'] as const;
+// `name` is here for rule 25: only a one-off line is ever renamed on a trip, so only a one-off line is touched by it.
+const ITEM_TOUCHING_FIELDS = ['quantity', 'bagId', 'categoryId', 'name', 'note', 'toBuy'] as const;
 
 function changedKeys<T extends object>(record: T, patch: Partial<T>): (keyof T)[] {
   return (Object.keys(patch) as (keyof T)[]).filter(
@@ -15,7 +16,7 @@ function changedKeys<T extends object>(record: T, patch: Partial<T>): (keyof T)[
 
 /**
  * Applies a change to a trip item. It becomes touched when it is ticked, or
- * when its quantity, bag, category, note or to-buy flag changes. Once touched
+ * when its quantity, bag, category, name, note or to-buy flag changes. Once touched
  * it stays touched. Returns the same object when nothing actually changes.
  */
 export function updateTripItem(item: TripItem, patch: TripItemPatch, now: string): TripItem {

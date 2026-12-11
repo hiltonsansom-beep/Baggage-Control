@@ -29,7 +29,7 @@ export function helpTopicFor(tab: TabId, route: TripsRoute): HelpTopic | null {
         case 'trip':
           return route.tab === 'packing' || route.tab === 'bags' ? 'packing' : 'occasions';
         case 'occasion-item':
-          return null;
+          return 'occasions';
       }
   }
 }

@@ -5,7 +5,7 @@
 import type { BaggageControlDB } from '../db/db';
 import type { MasterItem, TripItem } from '../db/types';
 import { choosableCategories } from '../masterfile/categoryManagement';
-import { createMasterItem, validateDraft, type ItemDraft } from '../masterfile/edit';
+import { createMasterItem, validateDraft, validateItemName, type ItemDraft } from '../masterfile/edit';
 import {
   addMasterItemsToTrip,
   linkToMasterItem,
@@ -15,7 +15,7 @@ import {
 } from '../rules/addToTrip';
 import { masterItemToOfferMove } from '../rules/categoryChange';
 import { isLive, type RuleContext } from '../rules/context';
-import { MAX_QUANTITY, QUANTITY_MESSAGE, type ItemDetails } from '../rules/itemDetails';
+import { canRenameLine, MAX_QUANTITY, QUANTITY_MESSAGE, type ItemDetails } from '../rules/itemDetails';
 import { removeTripItem } from '../rules/packingBulk';
 import { updateTripItem } from '../rules/touched';
 
@@ -36,9 +36,10 @@ export async function setItemPacked(db: BaggageControlDB, itemId: string, packed
 
 /**
  * Saves the item sheet. The line becomes touched only if quantity, bag, category,
- * to buy or note really changed (rule 3). An occasion item's description is saved
+ * name, to buy or note really changed (rule 3). An occasion item's description is saved
  * too, but does not count as touching it. A different category (rule 22) changes
- * this line only, and must be one that is not archived (rule 20). It is saved in
+ * this line only, and must be one that is not archived (rule 20). A different name
+ * (rule 25) is only for a one-off line, and follows the one-off name rules. It is saved in
  * the same transaction as everything else on the sheet.
  */
 export async function saveItemDetails(
@@ -52,6 +53,14 @@ export async function saveItemDetails(
   }
   return db.transaction('rw', [db.tripItems, db.bags, db.categories], async () => {
     const item = await liveLine(db, itemId);
+    // Rule 25: a line linked to a master item is never renamed here, whatever the caller sends.
+    const name = details.name?.trim();
+    const renamed = name !== undefined && name !== item.name;
+    if (renamed) {
+      if (!canRenameLine(item)) throw new Error('This line comes from the Masterfile, so its name can only be changed there.');
+      const problem = validateItemName(name);
+      if (problem) throw new Error(problem);
+    }
     const categoryChanged = details.categoryId !== undefined && details.categoryId !== item.categoryId;
     if (categoryChanged) {
       const choosable = choosableCategories(await db.categories.toArray());
@@ -68,6 +77,7 @@ export async function saveItemDetails(
         bagId: details.bagId,
         toBuy: details.toBuy,
         note: details.note.trim(),
+        ...(renamed ? { name } : {}),
         ...(categoryChanged ? { categoryId: details.categoryId } : {}),
         // Only an occasion item has a description. A generic line never gets one.
         ...(item.occasionId !== null && details.description !== undefined ? { occasionDescription: details.description.trim() } : {}),

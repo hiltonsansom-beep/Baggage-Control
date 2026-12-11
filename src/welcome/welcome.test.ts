@@ -23,7 +23,6 @@ import {
   tourButtons,
   tourPages,
   WELCOME_DONE_KEY,
-  welcomePages,
   type HelpTopic,
 } from './welcome';
 
@@ -35,11 +34,11 @@ function memoryStore(): DateStore & { data: Map<string, string> } {
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+/).filter(Boolean);
 
 describe('the pages', () => {
-  const pages = welcomePages('choices');
+  const pages = tourPages('choices');
 
-  it('are six short pages, each with its own illustration, a title and one or two sentences', () => {
-    expect(pages).toHaveLength(6);
-    expect(new Set(pages.map((p) => p.illustration)).size).toBe(6);
+  it('are ten short pages, each with its own illustration, a title and one or two sentences', () => {
+    expect(pages).toHaveLength(10);
+    expect(new Set(pages.map((p) => p.illustration)).size).toBe(10);
     for (const page of pages) {
       expect(page.title.trim()).not.toBe('');
       expect(sentences(page.text).length).toBeGreaterThanOrEqual(1);
@@ -60,19 +59,19 @@ describe('the pages', () => {
     expect(pages[3].text).toMatch(/Tasks/);
     expect(pages[4].illustration).toBe('savedFile');
     expect(pages[4].text).toMatch(/export a backup/);
-    expect(pages[5].illustration).toBe('suitcase');
+    expect(pages[9].illustration).toBe('suitcase');
   });
 
   it('are in UK English', () => {
-    const words = welcomePages('choices').concat(welcomePages('done')).map((p) => `${p.title} ${p.text}`).join(' ');
+    const words = [...tourPages('choices'), ...tourPages('done')].map((p) => `${p.title} ${p.text}`).join(' ');
     expect(words).not.toMatch(/\b(color|favorite|organiz|center|traveler)/i);
   });
 
   it('differ only on the last page, which explains the choices when they are offered', () => {
-    const done = welcomePages('done');
-    expect(done.slice(0, 5)).toEqual(pages.slice(0, 5));
-    expect(pages[5].text).toMatch(/example list.*backup.*start empty/);
-    expect(done[5].text).not.toMatch(/example list|start empty/);
+    const done = tourPages('done');
+    expect(done.slice(0, 9)).toEqual(pages.slice(0, 9));
+    expect(pages[9].text).toMatch(/example list.*backup.*start empty/);
+    expect(done[9].text).not.toMatch(/example list|start empty/);
   });
 });
 
@@ -95,39 +94,76 @@ const EXTRA = [
   },
 ];
 
-describe('first launch: only the existing pages and the start choices, exactly as before', () => {
-  it('is the same six pages for a phone with no data, and for one with data', () => {
-    expect(tourPages('launch', 'choices')).toEqual(welcomePages('choices'));
-    expect(tourPages('launch', 'done')).toEqual(welcomePages('done'));
-    expect(tourPages('launch', 'choices')).toHaveLength(6);
+const TITLES = [
+  'Welcome to Baggage Control',
+  'Trips that fill themselves',
+  'Pack bag by bag',
+  'Occasions and tasks',
+  'Keep a backup',
+  'Masterfile or trip',
+  'Pack faster',
+  'Reuse a trip',
+  'Your categories',
+  'Ready when you are',
+];
+
+describe('first launch: the same ten pages as the help tour, then the start choices (SPEC.md, "Help", First launch)', () => {
+  const launch = (index: number) => tourButtons('launch', index, 10);
+
+  it('takes its pages from the one list the help tour uses: there is no list of its own, and no way to ask for a shorter one', () => {
+    // tourPages has no mode to pick a list by: the first launch and the Help button call it the same way.
+    expect(tourPages).toHaveLength(1);
+    expect(tourPages('choices').map((p) => p.title)).toEqual(TITLES);
+    expect(tourPages('done').map((p) => p.title)).toEqual(TITLES);
   });
 
-  it('has none of the four extra pages', () => {
-    const titles = tourPages('launch', 'choices').map((p) => p.title);
-    for (const extra of EXTRA) expect(titles).not.toContain(extra.title);
-    expect(titles).toEqual([
-      'Welcome to Baggage Control',
-      'Trips that fill themselves',
-      'Pack bag by bag',
-      'Occasions and tasks',
-      'Keep a backup',
-      'Ready when you are',
-    ]);
+  it('keeps no second page list in the source: the old six-page list is gone', () => {
+    // The files that could hold a page list: the tour's logic, its screens and the app that shows them.
+    const found = import.meta.glob<string>(['./*.ts', '../components/*.tsx', '../App.tsx'], { query: '?raw', import: 'default', eager: true });
+    const sources = Object.entries(found).filter(([path]) => !path.endsWith('.test.ts'));
+    expect(sources.length).toBeGreaterThan(10);
+    expect(sources.filter(([, text]) => /welcomePages/.test(text)).map(([path]) => path)).toEqual([]);
+    const welcome = sources.find(([path]) => path === './welcome.ts')![1];
+    // The pages are spelled out once: the five explanatory pages and the four extra pages are one list each,
+    // and the last page has its two forms for rule 21. Nothing spells them out a second time.
+    expect(welcome.match(/title: 'Welcome to Baggage Control'/g)).toHaveLength(1);
+    expect(welcome.match(/title: 'Keep a backup'/g)).toHaveLength(1);
+    expect(welcome.match(/title: 'Your categories'/g)).toHaveLength(1);
+    expect(welcome.match(/title: 'Ready when you are'/g)).toHaveLength(2);
   });
 
-  it('ends on the three start choices for a phone with no data', () => {
+  it('shows all ten pages, the four extra pages included, for a phone with no data', () => {
+    const pages = tourPages(lastPageOffer(false));
+    expect(pages).toHaveLength(10);
+    expect(pages.slice(5, 9).map(({ title, text }) => ({ title, text }))).toEqual(EXTRA);
+  });
+
+  it('has Next and Skip on every page but the last, Back on every page but the first, and never Close', () => {
+    for (let i = 0; i < 10; i++) {
+      expect(launch(i)).toEqual({ back: i > 0, next: i < 9, skip: i < 9, close: false, last: i === 9 });
+    }
+  });
+
+  it('ends on the three start choices for a phone with no data, with no Next or Skip on that page', () => {
+    expect(launch(9)).toMatchObject({ next: false, skip: false, last: true });
     expect(lastPageActions(lastPageOffer(false)).map((a) => a.label)).toEqual(['Use the example list', 'Import a backup', 'Start empty']);
+  });
+
+  it('opens at the first page, and at the same pages as the help tour for every topic', () => {
+    const pages = tourPages('choices');
+    expect(startPageIndex(pages, null)).toBe(0);
+    expect(startPageIndex(tourPages('done'), 'occasions')).toBe(startPageIndex(pages, 'occasions'));
   });
 });
 
 describe('the help tour (SPEC.md, "Help")', () => {
-  const pages = tourPages('help', 'done');
+  const pages = tourPages('done');
 
   it('shows the five explanatory pages, then the four extra pages, then the closing page', () => {
     expect(pages).toHaveLength(10);
-    expect(pages.slice(0, 5)).toEqual(welcomePages('done').slice(0, 5));
+    expect(pages.slice(0, 5).map((p) => p.title)).toEqual(TITLES.slice(0, 5));
     expect(pages.slice(5, 9).map(({ title, text }) => ({ title, text }))).toEqual(EXTRA);
-    expect(pages[9]).toEqual(welcomePages('done')[5]);
+    expect(pages[9].title).toBe('Ready when you are');
   });
 
   it('uses the wording it was given, exactly, on the four extra pages', () => {
@@ -147,26 +183,25 @@ describe('the help tour (SPEC.md, "Help")', () => {
   });
 
   it('is in UK English', () => {
-    const words = [...tourPages('help', 'choices'), ...pages].map((p) => `${p.title} ${p.text}`).join(' ');
+    const words = [...tourPages('choices'), ...pages].map((p) => `${p.title} ${p.text}`).join(' ');
     expect(words).not.toMatch(/\b(color|favorite|organiz|center|traveler)/i);
   });
 
   it('differs between a phone with data and one without only on the closing page, which follows rule 21', () => {
-    const choices = tourPages('help', 'choices');
+    const choices = tourPages('choices');
     expect(choices.slice(0, 9)).toEqual(pages.slice(0, 9));
-    expect(choices[9]).toEqual(welcomePages('choices')[5]);
     expect(choices[9].text).toMatch(/example list.*backup.*start empty/);
     expect(pages[9].text).not.toMatch(/example list|start empty/);
   });
 });
 
 describe('the buttons on each page', () => {
-  const launch = (index: number) => tourButtons('launch', index, 6);
+  const launch = (index: number) => tourButtons('launch', index, 10);
   const help = (index: number) => tourButtons('help', index, 10);
 
   it('first launch: Back on every page but the first, Next and Skip on every page but the last, and never Close', () => {
-    for (let i = 0; i < 6; i++) {
-      expect(launch(i)).toEqual({ back: i > 0, next: i < 5, skip: i < 5, close: false, last: i === 5 });
+    for (let i = 0; i < 10; i++) {
+      expect(launch(i)).toEqual({ back: i > 0, next: i < 9, skip: i < 9, close: false, last: i === 9 });
     }
   });
 
@@ -177,25 +212,19 @@ describe('the buttons on each page', () => {
   });
 
   it('the last page has the choices or Done in place of Next, whichever tour it ends', () => {
-    expect(launch(5)).toMatchObject({ next: false, last: true });
+    expect(launch(9)).toMatchObject({ next: false, last: true });
     expect(help(9)).toMatchObject({ next: false, last: true });
-    expect(launch(4).last || help(8).last).toBe(false);
+    expect(launch(8).last || help(8).last).toBe(false);
   });
 
   it('the first page has no Back, so there is nowhere to go back to', () => {
     expect(launch(0).back).toBe(false);
     expect(help(0).back).toBe(false);
   });
-
-  it('the page count follows the tour: six pages at first launch, ten from the Help button', () => {
-    expect(tourPages('launch', 'done')).toHaveLength(6);
-    expect(tourPages('help', 'done')).toHaveLength(10);
-  });
 });
 
 describe('where the tour opens', () => {
-  const help = tourPages('help', 'done');
-  const launch = tourPages('launch', 'done');
+  const help = tourPages('done');
   const topics: [HelpTopic, number, string][] = [
     ['masterfile', 0, 'Welcome to Baggage Control'],
     ['trips', 1, 'Trips that fill themselves'],
@@ -208,7 +237,6 @@ describe('where the tour opens', () => {
     expect(startPageIndex(help, topic)).toBe(index);
     expect(help[index].title).toBe(title);
     expect(help[index].topic).toBe(topic);
-    expect(startPageIndex(launch, topic)).toBe(index);
   });
 
   it('opens at the first page when there is no topic, or the topic is not in the tour', () => {
@@ -225,7 +253,7 @@ describe('where the tour opens', () => {
 describe('the start choices from the Help button (rule 21)', () => {
   it('never appear while the phone holds data: the last page of the help tour offers only Done', () => {
     const offer = offerWhenReopened(false);
-    const last = tourPages('help', offer).at(-1)!;
+    const last = tourPages(offer).at(-1)!;
     expect(lastPageActions(offer)).toEqual([{ label: 'Done', choice: null }]);
     expect(last.text).not.toMatch(/example list|start empty|backup/i);
   });
@@ -236,14 +264,12 @@ describe('the start choices from the Help button (rule 21)', () => {
 
   it('appear only when the phone is known to hold no data', () => {
     expect(lastPageActions(offerWhenReopened(true)).map((a) => a.choice)).toEqual(['example', 'import', 'empty']);
-    expect(tourPages('help', offerWhenReopened(true)).at(-1)!.text).toMatch(/example list.*backup.*start empty/);
+    expect(tourPages(offerWhenReopened(true)).at(-1)!.text).toMatch(/example list.*backup.*start empty/);
   });
 
-  it('are not on any other page, in either tour', () => {
-    for (const mode of ['launch', 'help'] as const) {
-      const choicesText = tourPages(mode, 'choices').slice(0, -1).map((p) => p.text).join(' ');
-      expect(choicesText).not.toMatch(/start empty/i);
-    }
+  it('are not on any other page, in either tour, since both show the same pages', () => {
+    const choicesText = tourPages('choices').slice(0, -1).map((p) => p.text).join(' ');
+    expect(choicesText).not.toMatch(/start empty/i);
   });
 });
 

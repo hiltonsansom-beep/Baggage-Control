@@ -31,7 +31,7 @@ const BACKUP = 'Keep a backup';
 
 /** The title of the page the Help button opens at on a screen, in the help tour a phone with data gets. */
 function pageOpened(tab: TabId, tripsRoute: TripsRoute): string {
-  const pages = tourPages('help', 'done');
+  const pages = tourPages('done');
   return pages[startPageIndex(pages, helpTopicFor(tab, tripsRoute))].title;
 }
 
@@ -51,17 +51,25 @@ describe('the page the Help button opens on each screen', () => {
     ['the Task library’s archived view', 'tasks', route.list, OCCASIONS],
     ['Settings', 'settings', route.list, BACKUP],
     ['the import screen', 'settings', route.list, BACKUP],
-    ['the occasion item picker, which has no page of its own', 'trips', route.occasionItem, FIRST],
+    ['the occasion item picker', 'trips', route.occasionItem, OCCASIONS],
   ];
 
   it.each(cases)('%s opens “%s”', (_screen, tab, tripsRoute, title) => {
     expect(pageOpened(tab, tripsRoute)).toBe(title);
   });
 
-  it('the Masterfile page is the first page, so the Masterfile and any other screen open the same page', () => {
-    const pages = tourPages('help', 'done');
+  it('the Masterfile page is the first page', () => {
+    const pages = tourPages('done');
     expect(startPageIndex(pages, helpTopicFor('masterfile', route.list))).toBe(0);
-    expect(startPageIndex(pages, helpTopicFor('trips', route.occasionItem))).toBe(0);
+  });
+
+  it('the occasion item picker opens the occasions and tasks page, the same one as a trip’s Occasions tab', () => {
+    const pages = tourPages('done');
+    expect(helpTopicFor('trips', route.occasionItem)).toBe('occasions');
+    expect(helpTopicFor('trips', route.occasionItem)).toBe(helpTopicFor('trips', route.occasions));
+    expect(pages[startPageIndex(pages, helpTopicFor('trips', route.occasionItem))].title).toBe(OCCASIONS);
+    // It is no longer the first page, as it was before.
+    expect(startPageIndex(pages, helpTopicFor('trips', route.occasionItem))).toBe(3);
   });
 
   it('follows the tab, whatever place the Trips tab was left at', () => {
@@ -74,7 +82,7 @@ describe('the page the Help button opens on each screen', () => {
   });
 
   it('gives every screen either a topic that has a page, or none, which opens the first page', () => {
-    const topics = new Set(tourPages('help', 'done').flatMap((p) => (p.topic ? [p.topic] : [])));
+    const topics = new Set(tourPages('done').flatMap((p) => (p.topic ? [p.topic] : [])));
     for (const tab of ['trips', 'masterfile', 'tasks', 'settings'] as const) {
       for (const tripsRoute of Object.values(route)) {
         const topic: HelpTopic | null = helpTopicFor(tab, tripsRoute);
@@ -83,10 +91,9 @@ describe('the page the Help button opens on each screen', () => {
     }
   });
 
-  it('opens at the same page whichever tour is shown', () => {
-    for (const [, tab, tripsRoute] of cases) {
-      const topic = helpTopicFor(tab, tripsRoute);
-      expect(startPageIndex(tourPages('launch', 'done'), topic)).toBe(startPageIndex(tourPages('help', 'done'), topic));
+  it('gives every screen a topic of its own today, so none falls back to the first page', () => {
+    for (const tab of ['trips', 'masterfile', 'tasks', 'settings'] as const) {
+      for (const tripsRoute of Object.values(route)) expect(helpTopicFor(tab, tripsRoute)).not.toBeNull();
     }
   });
 });

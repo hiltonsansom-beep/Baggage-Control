@@ -25,7 +25,7 @@ export function WelcomeScreen({
   onFinish,
   onClose,
 }: {
-  /** First launch (six pages, Skip) or the help tour (ten pages, Close). */
+  /** First launch (Skip) or the help tour (Close). Both show the same ten pages. */
   mode: TourMode;
   /** What the last page offers, fixed when the screen opens. */
   offer: LastPageOffer;
@@ -38,7 +38,7 @@ export function WelcomeScreen({
   /** Close, in the help tour: leave it, changing nothing. */
   onClose: () => void;
 }) {
-  const pages = tourPages(mode, offer);
+  const pages = tourPages(offer);
   const [index, setIndex] = useState(startIndex);
   // The choice being carried out, if any.
   const [busy, setBusy] = useState<WelcomeChoice | null>(null);

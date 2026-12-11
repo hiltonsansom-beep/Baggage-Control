@@ -29,11 +29,22 @@ export function draftFromItem(item: MasterItem): ItemDraft {
   };
 }
 
+/**
+ * Returns a message to show the user, or null when the name is fine: not empty and at most
+ * MAX_NAME_LENGTH characters once trimmed. The one check for a master item's name, a one-off
+ * line's name (Add to trip and the occasion item picker) and a one-off line's new name (rule 25).
+ */
+export function validateItemName(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed === '') return 'Give the item a name.';
+  if (trimmed.length > MAX_NAME_LENGTH) return `Keep the name to ${MAX_NAME_LENGTH} characters or fewer.`;
+  return null;
+}
+
 /** Returns a message to show the user, or null when the draft can be saved. */
 export function validateDraft(draft: ItemDraft, categoryIds: readonly string[]): string | null {
-  const name = draft.name.trim();
-  if (name === '') return 'Give the item a name.';
-  if (name.length > MAX_NAME_LENGTH) return `Keep the name to ${MAX_NAME_LENGTH} characters or fewer.`;
+  const problem = validateItemName(draft.name);
+  if (problem) return problem;
   if (!categoryIds.includes(draft.categoryId)) return 'Choose a category.';
   return null;
 }

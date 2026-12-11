@@ -10,6 +10,7 @@ import type { Bag, Category, MasterItem, Occasion, TripItem } from '../db/types'
 import { matchesSearch } from '../masterfile/search';
 import { bagWarningCount } from './cabin';
 import { isLive } from './context';
+import { isGroupCollapsed, type CollapsedGroups } from './packingCollapse';
 import { groupTripItems, sortTripItems } from './tripItemGroups';
 
 export type PackingMode = 'category' | 'bag';
@@ -49,6 +50,11 @@ export interface PackingGroup {
   total: number;
   /** Bag view, hold bag on a flying trip: keep-in-cabin lines it holds. Otherwise 0. */
   warnings: number;
+  /**
+   * Shown collapsed (rule 26): only its heading, with its count, is on screen. Never while a search or
+   * filter is on. A collapsed group has no lines to show, so none of its lines is on screen.
+   */
+  collapsed: boolean;
   /** Lines to show. */
   lines: TripItem[];
   /** Bag view only: pack-last lines, shown below a Pack last divider. Always empty in category view. */
@@ -69,6 +75,8 @@ export interface PackingViewInput {
   hideTicked: boolean;
   /** Lines ticked a moment ago. With hide-ticked on they stay visible until the moment passes. */
   lingering: ReadonlySet<string>;
+  /** The keys of the collapsed groups, as kept for the trip (rule 26). None are collapsed when left out. */
+  collapsed?: CollapsedGroups;
 }
 
 const notNull = <T>(value: T | null): value is T => value !== null;
@@ -77,6 +85,8 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
   const { mode, flying, categories, masterItems, bags, items, filter, hideTicked, lingering } = input;
   const occasions = input.occasions ?? [];
   const live = items.filter(isLive);
+  const keptCollapsed = input.collapsed ?? new Set<string>();
+  const filtering = isFilteringPacking(filter);
   const masterTags = new Map(masterItems.map((m) => [m.id, m.tagIds]));
   const occasionNames = new Map(occasions.filter(isLive).map((o) => [o.id, o.name]));
 
@@ -103,7 +113,9 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
     categoryId: string | null = null,
   ) => {
     if (!all.some(matches)) return null;
-    const visible = all.filter(matches).filter(shown);
+    // Rule 26: a collapsed group keeps its heading and its counts but shows no lines, so none is on screen.
+    const collapsed = isGroupCollapsed(keptCollapsed, key, filtering);
+    const visible = collapsed ? [] : all.filter(matches).filter(shown);
     const group: PackingGroup = {
       key,
       title,
@@ -111,6 +123,7 @@ export function buildPackingView(input: PackingViewInput): PackingGroup[] {
       packed: all.filter((i) => i.packed).length,
       total: all.length,
       warnings,
+      collapsed,
       lines: splitPackLast ? visible.filter((i) => !i.packLast) : visible,
       lastLines: splitPackLast ? visible.filter((i) => i.packLast) : [],
     };
