@@ -6,6 +6,7 @@
 // same line (rules 5 and 19); both are done by the store, not here.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { Sheet } from '../components/Sheet';
 import { db } from '../db/db';
 import { choosableCategories } from '../masterfile/categoryManagement';
@@ -103,13 +104,13 @@ export function AddToTripScreen({ tripId, go }: { tripId: string; go: (route: Tr
 
   return (
     <>
-      <header className="screen-header">
+      <ScreenHeader>
         <button type="button" className="button secondary back" onClick={() => backToTrip()}>
           Back to trip
         </button>
         <h1>Add to trip</h1>
         <p className="muted">{trip.name}</p>
-      </header>
+      </ScreenHeader>
 
       {notice && (
         <p className={notice.problem ? 'notice warn' : 'notice'} role={notice.problem ? 'alert' : 'status'}>

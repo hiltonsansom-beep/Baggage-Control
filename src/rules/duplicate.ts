@@ -28,16 +28,18 @@ export interface DuplicateResult {
 /**
  * Creates a new trip copying settings, bags, items, quantities, allocations,
  * notes, occasions and tasks. Clears every tick and to-buy flag and resets
- * touched, except that a copied line that has a bag is marked touched, and a
- * copied task keeps addedByHand and is marked touched when it is set, so a
- * later tag switch-off cannot remove either. Occasion dates move by the same
- * number of days as the start date. Items whose master item is now archived
- * are left out.
+ * touched, except that a copied line that has a bag is marked touched, a copied
+ * line whose category differs from its master item's category is marked
+ * touched, and a copied task keeps addedByHand and is marked touched when it is
+ * set, so a later tag switch-off cannot remove any of them. Occasion dates move
+ * by the same number of days as the start date. Items whose master item is now
+ * archived are left out.
  *
  * Details where SPEC.md is silent:
  * - Deleted records (including user removals) are not copied.
  * - Items whose master item is deleted or missing are left out, like archived ones.
  * - A reference to a bag or occasion that was not copied becomes null.
+ * - A one-off line has no master item, so its category cannot differ from one.
  */
 export function duplicateTrip(input: DuplicateInput): DuplicateResult {
   const { trip, ctx } = input;
@@ -72,14 +74,17 @@ export function duplicateTrip(input: DuplicateInput): DuplicateResult {
       return { ...o, ...stamp, id, tripId: newTrip.id, date: addDays(o.date, shift) };
     });
 
-  const usableMasters = new Set(
-    input.masterItems.filter((m) => isLive(m) && !m.archived).map((m) => m.id),
+  const usableMasters = new Map(
+    input.masterItems.filter((m) => isLive(m) && !m.archived).map((m) => [m.id, m]),
   );
   const tripItems = input.tripItems
     .filter((i) => i.tripId === trip.id && isLive(i))
     .filter((i) => i.masterItemId === null || usableMasters.has(i.masterItemId))
     .map((i) => {
       const bagId = i.bagId === null ? null : (bagIds.get(i.bagId) ?? null);
+      // Rule 8: a line that sits in a different category from its master item was moved on the trip (rule 22).
+      const master = i.masterItemId === null ? undefined : usableMasters.get(i.masterItemId);
+      const inOtherCategory = master !== undefined && master.categoryId !== i.categoryId;
       return {
         ...i,
         ...stamp,
@@ -89,9 +94,9 @@ export function duplicateTrip(input: DuplicateInput): DuplicateResult {
         occasionId: i.occasionId === null ? null : (occasionIds.get(i.occasionId) ?? null),
         packed: false,
         toBuy: false,
-        // Rule 8: touched is reset, except for a line that has a bag in the copy, so a later
-        // tag switch-off cannot remove an item that was placed in a bag.
-        touched: bagId !== null,
+        // Rule 8: touched is reset, except for a line that has a bag in the copy, and a line in
+        // another category than its master item, so a later tag switch-off cannot remove either.
+        touched: bagId !== null || inOtherCategory,
         removedByUser: false,
       };
     });

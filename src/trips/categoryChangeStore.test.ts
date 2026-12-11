@@ -13,10 +13,10 @@ import type { RuleContext } from '../rules/context';
 import { buildPackingView, NO_PACKING_FILTER } from '../rules/packingView';
 import { categoryRecords } from '../test/categoryFixture';
 import { LATER, NOW } from '../test/fixture';
-import { emptyTripDraft, type TripDraft } from './draft';
+import { draftFromTrip, emptyTripDraft, type TripDraft } from './draft';
 import { addItemsToTrip, masterItemToOffer, saveItemDetails } from './itemStore';
 import { addOccasion, addOccasionItem } from './occasionStore';
-import { createTrip, editTrip } from './store';
+import { createTrip, duplicateTripInDb, editTrip } from './store';
 
 let n = 0;
 let db: BaggageControlDB;
@@ -299,5 +299,53 @@ describe('the Masterfile question (rule 22)', () => {
     const same = await moveMasterItemToCategoryInDb(db, 'item-power-bank', 'cat-tech', LATER);
     expect(same.updatedAt).toBe(NOW);
     expect(await db.masterItems.toArray()).toEqual(before);
+  });
+});
+
+describe('duplicating a trip with a changed category (rule 8)', () => {
+  // Ski goggles (Ski tag) and Swim shorts (Beach tag) both join a trip with the Ski and Beach tags. Power bank has no tag.
+  const skiAndBeach: TripDraft = { ...emptyTripDraft('2027-03-01'), name: 'Ski and beach', activeTagIds: ['tag-ski', 'tag-beach'] };
+  const copyOptions = { name: 'Ski and beach (copy)', startDate: '2027-08-01', endDate: '2027-08-08' };
+
+  it('the copy keeps the line that was moved to another category when the tag is switched off, and still drops an unchanged one', async () => {
+    await freshDb();
+    const source = await tripWith(skiAndBeach);
+    const goggles = await ordinary(source.id, 'Ski goggles');
+    await saveItemDetails(db, goggles.id, details({ categoryId: 'cat-tech' }), LATER);
+    // Nothing on the source trip has a bag, so the category is the only thing that sets the moved line apart.
+    expect((await itemsOf(source.id)).filter((i) => i.bagId !== null)).toEqual([]);
+
+    const copy = await duplicateTripInDb(db, source.id, copyOptions, ids('dup', LATER));
+    const copiedGoggles = await ordinary(copy.id, 'Ski goggles');
+    expect(copiedGoggles).toMatchObject({ categoryId: 'cat-tech', touched: true, packed: false, bagId: null });
+    // The line that was not moved starts untouched on the copy, as before.
+    expect(await ordinary(copy.id, 'Swim shorts')).toMatchObject({ categoryId: 'cat-peptides', touched: false });
+    // The masterfile is as it was: only the line moved.
+    expect((await master('item-ski-goggles'))?.categoryId).toBe('cat-ski');
+
+    // Switch both tags off on the copy (rule 4): the moved line stays, the unchanged Beach line goes.
+    await editTrip(db, copy.id, { ...draftFromTrip(copy), activeTagIds: [] }, ids('off-copy', LATER));
+    expect(await liveNames(copy.id)).toEqual(['Power bank', 'Ski goggles']);
+    expect(await db.tripItems.get(copiedGoggles.id)).toMatchObject({ categoryId: 'cat-tech', deletedAt: null });
+  });
+
+  it('without the category change the same line goes with its tag, so the change is what keeps it', async () => {
+    await freshDb();
+    const source = await tripWith(skiAndBeach);
+    const copy = await duplicateTripInDb(db, source.id, copyOptions, ids('dup', LATER));
+    expect((await ordinary(copy.id, 'Ski goggles')).touched).toBe(false);
+
+    await editTrip(db, copy.id, { ...draftFromTrip(copy), activeTagIds: [] }, ids('off-copy', LATER));
+    expect(await liveNames(copy.id)).toEqual(['Power bank']);
+  });
+
+  it('does not change the source trip, whose own moved line was already touched', async () => {
+    await freshDb();
+    const source = await tripWith(skiAndBeach);
+    await saveItemDetails(db, (await ordinary(source.id, 'Ski goggles')).id, details({ categoryId: 'cat-tech' }), LATER);
+    const before = await itemsOf(source.id);
+
+    await duplicateTripInDb(db, source.id, copyOptions, ids('dup', LATER));
+    expect(await itemsOf(source.id)).toEqual(before);
   });
 });

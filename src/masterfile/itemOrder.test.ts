@@ -33,10 +33,26 @@ describe('compareNames', () => {
     expect(['z', 'ä', 'b', 'Á'].sort(compareNames)).toEqual(['ä', 'Á', 'b', 'z']);
   });
 
-  it('counts spaces and punctuation, and compares numbers character by character', () => {
+  it('counts spaces and punctuation', () => {
     expect(compareNames('Ski goggles', 'Ski-goggles')).not.toBe(0);
     expect(compareNames('Ab', 'A b')).not.toBe(0);
-    expect(compareNames('a10', 'a9')).toBeLessThan(0);
+  });
+
+  it('compares numbers by value, not character by character', () => {
+    // Character by character, "10 pairs" would come first, because "1" comes before "2".
+    expect(compareNames('2 pairs', '10 pairs')).toBeLessThan(0);
+    expect(compareNames('10 pairs', '2 pairs')).toBeGreaterThan(0);
+    expect(compareNames('2 pairs', '2 pairs')).toBe(0);
+  });
+
+  it('puts numbers in order among names, ignoring case', () => {
+    const names = ['10 pairs', 'Passport', '2 pairs', 'power bank', 'Swim shorts', 'Ski goggles'];
+    expect(names.sort(compareNames)).toEqual(['2 pairs', '10 pairs', 'Passport', 'power bank', 'Ski goggles', 'Swim shorts']);
+  });
+
+  it('counts a number with a zero at the front as the same number', () => {
+    expect(compareNames('02 pairs', '2 pairs')).toBe(0);
+    expect(compareNames('02 pairs', '10 pairs')).toBeLessThan(0);
   });
 
   it('uses the UK English locale, which this runtime must provide', () => {
@@ -64,6 +80,20 @@ describe('sortByName', () => {
     const sorted = sortByName(items);
     expect(sorted).not.toBe(items);
     expect(namesOf(items)).toEqual(['Swim shorts', 'Passport']);
+  });
+
+  it('puts "2 pairs" before "10 pairs", whatever order they arrive in or are given ids in', () => {
+    const items = [named('a', '10 pairs'), named('b', 'Passport'), named('c', '2 pairs')];
+    expect(namesOf(sortByName(items))).toEqual(['2 pairs', '10 pairs', 'Passport']);
+    expect(namesOf(sortByName([...items].reverse()))).toEqual(['2 pairs', '10 pairs', 'Passport']);
+    // The ids do not decide it: "a" (10 pairs) sorts first by id, but 2 pairs is the smaller number.
+    expect(sortByName(items).map((i) => i.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('settles numbers that differ only in a zero at the front with the tie-break, then by id', () => {
+    const items = [named('b', '02 pairs'), named('a', '2 pairs'), named('c', '10 pairs')];
+    expect(sortByName(items).map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(sortByName([...items].reverse()).map((i) => i.id)).toEqual(['a', 'b', 'c']);
   });
 
   it('does not look at any order field', () => {

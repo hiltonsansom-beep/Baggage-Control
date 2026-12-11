@@ -130,6 +130,44 @@ describe('one-off items are mixed in alphabetically, not placed at the end', () 
   });
 });
 
+describe('numbers are compared by value, so "2 pairs" comes before "10 pairs"', () => {
+  // Two one-off lines named as the project owner asked for this check, among ordinary lines.
+  const mixedWithNumbers = () => [oneOff('10 pairs'), line('item-swim-shorts'), oneOff('2 pairs'), line('item-passport')];
+  const EXPECTED = ['2 pairs', '10 pairs', 'Passport', 'Swim shorts'];
+
+  it('on the Packing tab in category view', () => {
+    expect(docsGroup(packing('category', mixedWithNumbers()))).toEqual(EXPECTED);
+  });
+
+  it('on the Packing tab in bag view: Unassigned and a bag', () => {
+    expect(names(group(packing('bag', mixedWithNumbers()), 'Unassigned').lines)).toEqual(EXPECTED);
+    expect(names(group(packing('bag', inBag(mixedWithNumbers(), suitcase.id)), 'Suitcase').lines)).toEqual(EXPECTED);
+  });
+
+  it('in the Pack last group and under the Pack last divider', () => {
+    const packLast = mixedWithNumbers().map((i) => ({ ...i, packLast: true }));
+    expect(names(group(packing('category', packLast), 'Pack last').lines)).toEqual(EXPECTED);
+    expect(names(group(packing('bag', packLast), 'Unassigned').lastLines)).toEqual(EXPECTED);
+  });
+
+  it('whatever order the lines arrive in', () => {
+    expect(docsGroup(packing('category', [...mixedWithNumbers()].reverse()))).toEqual(EXPECTED);
+  });
+
+  it('under an occasion', () => {
+    const wedding: Occasion = { id: 'occ-w', tripId: TRIP, name: 'Wedding', date: '2027-07-03', time: null, note: '', createdAt: NOW, updatedAt: NOW, deletedAt: null };
+    const items = [
+      { ...occasionOneOffItem(wedding, '10 pairs', 'cat-docs', '', testContext()), id: 'oo-10' },
+      { ...occasionOneOffItem(wedding, '2 pairs', 'cat-docs', '', testContext()), id: 'oo-2' },
+    ];
+    expect(occasionItemsOf(wedding.id, items).map((i) => i.name)).toEqual(['2 pairs', '10 pairs']);
+  });
+
+  it('and the numbers do not disturb the order of the letters around them', () => {
+    expect(docsGroup(packing('category', [...mixedWithNumbers(), oneOff('Power bank')]))).toEqual(['2 pairs', '10 pairs', 'Passport', 'Power bank', 'Swim shorts']);
+  });
+});
+
 describe('occasion items sit directly after the ordinary line of the same item', () => {
   const occasion = (id: string, name: string, date: string, time: string | null): Occasion => ({
     id, name, date, time, tripId: TRIP, note: '', createdAt: NOW, updatedAt: NOW, deletedAt: null,

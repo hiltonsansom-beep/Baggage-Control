@@ -1,8 +1,8 @@
-// The welcome screen's illustrations (SPEC.md, "Friend-ready" and "Look"): simple
-// flat drawings in inline SVG, made here in code, with no images, fonts or icons
-// from anywhere else. Every colour comes from src/theme.ts: Soft Sage for the main
-// shapes, Warm Sand, Sand Hairline and Pure White for the rest, Signature Olive
-// only for small accents, and Muted Terracotta only for the warning mark.
+// The welcome screen's illustrations (SPEC.md, "Friend-ready", "Help" and "Look"):
+// simple flat drawings in inline SVG, made here in code, with no images, fonts or
+// icons from anywhere else. Every colour comes from src/theme.ts: Soft Sage for
+// the main shapes, Warm Sand, Sand Hairline and Pure White for the rest, Signature
+// Olive only for small accents, and Muted Terracotta only for the warning mark.
 //
 // They are decorative, so screen readers skip them (aria-hidden): the page's title
 // and sentences say what they show. The numbers are positions in the drawing's own
@@ -145,6 +145,113 @@ function Suitcase() {
   );
 }
 
+/** Masterfile or trip: a document, linked by a dotted olive line to a suitcase. */
+function DocumentSuitcase() {
+  return (
+    <Art>
+      <path d="M30 14 h30 l16 16 v46 a6 6 0 0 1 -6 6 h-40 a6 6 0 0 1 -6 -6 v-56 a6 6 0 0 1 6 -6 z" fill={c.surface} />
+      <path d="M60 14 v10 a6 6 0 0 0 6 6 h10 z" fill={c.surfaceAlt} />
+      <rect x="32" y="40" width="28" height="5" rx="2.5" fill={c.surfaceAlt} />
+      <rect x="32" y="51" width="36" height="5" rx="2.5" fill={c.surfaceAlt} />
+      <rect x="32" y="62" width="22" height="5" rx="2.5" fill={c.surfaceAlt} />
+      <path d="M96 64 v-6 a5 5 0 0 1 5 -5 h8 a5 5 0 0 1 5 5 v6" fill="none" stroke={c.accentSoft} strokeWidth="5" strokeLinecap="round" />
+      <rect x="82" y="64" width="48" height="36" rx="9" fill={c.accentSoft} />
+      <rect x="93" y="64" width="5" height="36" fill={c.surfaceAlt} />
+      <rect x="115" y="64" width="5" height="36" fill={c.surfaceAlt} />
+      <circle cx="94" cy="104" r="3.5" fill={c.accent} />
+      <circle cx="118" cy="104" r="3.5" fill={c.accent} />
+      <path d="M50 88 C 50 106, 68 98, 82 90" fill="none" stroke={c.accent} strokeWidth="2.5" strokeDasharray="0.1 6" strokeLinecap="round" />
+      <circle cx="50" cy="88" r="3" fill={c.accent} />
+      <circle cx="82" cy="90" r="3" fill={c.accent} />
+    </Art>
+  );
+}
+
+/** One row of the selection drawing: a selection circle and a name, the row tinted when it is selected. */
+function SelectRow({ y, selected, bar }: { y: number; selected: boolean; bar: number }) {
+  return (
+    <>
+      {selected && <rect x="50" y={y - 8} width="60" height="16" rx="5" fill={c.surfaceAlt} />}
+      {selected ? (
+        <>
+          <circle cx="60" cy={y} r="5" fill={c.accent} />
+          <path d={`M57.5 ${y} l2 2.4 l3.5 -4.4`} fill="none" stroke={c.surface} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : (
+        <circle cx="60" cy={y} r="4.5" fill="none" stroke={c.accentSoft} strokeWidth="2" />
+      )}
+      <rect x="70" y={y - 3} width={bar} height="6" rx="3" fill={selected ? c.surface : c.surfaceAlt} />
+    </>
+  );
+}
+
+/** Pack faster: a list with several rows selected at once, the last row left alone. */
+function SelectedRows() {
+  return (
+    <Art>
+      <rect x="44" y="14" width="72" height="96" rx="9" fill={c.surface} />
+      <rect x="52" y="21" width="34" height="6" rx="3" fill={c.accentSoft} />
+      <SelectRow y={44} selected bar={30} />
+      <SelectRow y={62} selected bar={24} />
+      <SelectRow y={80} selected bar={34} />
+      <SelectRow y={98} selected={false} bar={26} />
+    </Art>
+  );
+}
+
+/** A suitcase standing upright: handle, body, two straps and a clasp, on two wheels. */
+function UprightCase({ x, y, body, straps, clasp }: { x: number; y: number; body: string; straps: string; clasp: string }) {
+  return (
+    <>
+      <path d={`M${x + 24} ${y} v-8 a6 6 0 0 1 6 -6 h14 a6 6 0 0 1 6 6 v8`} fill="none" stroke={body} strokeWidth="5" strokeLinecap="round" />
+      <rect x={x} y={y} width="70" height="54" rx="11" fill={body} />
+      <rect x={x + 16} y={y} width="6" height="54" fill={straps} />
+      <rect x={x + 48} y={y} width="6" height="54" fill={straps} />
+      <circle cx={x + 35} cy={y + 27} r="8" fill={clasp} />
+      <circle cx={x + 35} cy={y + 27} r="3.5" fill={c.accent} />
+      <circle cx={x + 18} cy={y + 58} r="4" fill={c.accent} />
+      <circle cx={x + 52} cy={y + 58} r="4" fill={c.accent} />
+    </>
+  );
+}
+
+/** Reuse a trip: two suitcases, one behind the other and leaning, as a copy of the first. */
+function TwoSuitcases() {
+  return (
+    <Art>
+      <g transform="rotate(-12 50 62)">
+        <UprightCase x={18} y={36} body={c.surface} straps={c.surfaceAlt} clasp={c.surfaceAlt} />
+      </g>
+      <UprightCase x={56} y={44} body={c.accentSoft} straps={c.surfaceAlt} clasp={c.surface} />
+    </Art>
+  );
+}
+
+/** One cardboard box with a label on its front, drawn as shapes: a lid, a dab of olive tape and two lines of writing. */
+function LabelledBox({ x, y, body }: { x: number; y: number; body: string }) {
+  return (
+    <>
+      <rect x={x} y={y} width="46" height="36" rx="5" fill={body} />
+      <rect x={x} y={y} width="46" height="9" rx="4" fill={c.border} />
+      <rect x={x + 19} y={y} width="8" height="9" fill={c.accent} />
+      <rect x={x + 13} y={y + 15} width="20" height="14" rx="3" fill={c.surface} />
+      <rect x={x + 17} y={y + 19} width="12" height="3" rx="1.5" fill={body} />
+      <rect x={x + 17} y={y + 24} width="8" height="3" rx="1.5" fill={body} />
+    </>
+  );
+}
+
+/** Your categories: three labelled boxes, two with one on top. */
+function LabelledBoxes() {
+  return (
+    <Art>
+      <LabelledBox x={32} y={70} body={c.surfaceAlt} />
+      <LabelledBox x={82} y={70} body={c.accentSoft} />
+      <LabelledBox x={57} y={34} body={c.accentSoft} />
+    </Art>
+  );
+}
+
 export const ILLUSTRATIONS: Record<IllustrationName, () => ReactNode> = {
   checklist: Checklist,
   tags: Tags,
@@ -152,6 +259,10 @@ export const ILLUSTRATIONS: Record<IllustrationName, () => ReactNode> = {
   calendar: Calendar,
   savedFile: SavedFile,
   suitcase: Suitcase,
+  documentSuitcase: DocumentSuitcase,
+  selectedRows: SelectedRows,
+  twoSuitcases: TwoSuitcases,
+  labelledBoxes: LabelledBoxes,
 };
 
 export function Illustration({ name }: { name: IllustrationName }) {

@@ -5,11 +5,12 @@
 //
 // Names compare in UK English and ignore case and accents (`sensitivity: 'base'`),
 // so "ski goggles" and "Ski goggles" are the same name and "é" sorts with "e".
-// Spaces and punctuation count, and numbers compare character by character.
+// Spaces and punctuation count, and numbers compare by value (`numeric: true`), so
+// "2 pairs" comes before "10 pairs".
 
-const collator = new Intl.Collator('en-GB', { sensitivity: 'base' });
+const collator = new Intl.Collator('en-GB', { sensitivity: 'base', numeric: true });
 
-/** Compares two names as rule 23 does: 0 when they differ only by case or accents. */
+/** Compares two names as rule 23 does: 0 when they differ only by case, accents or the zeros at the front of a number. */
 export function compareNames(a: string, b: string): number {
   return collator.compare(a, b);
 }

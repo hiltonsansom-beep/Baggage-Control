@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bag, Occasion, TripItem, TripTask } from '../db/types';
+import { categoryRecords } from '../test/categoryFixture';
 import { fixtureRecords, LATER, makeTrip, NOW, testContext } from '../test/fixture';
 import { tripItemFromMaster } from './autofill';
 import { duplicateTrip } from './duplicate';
@@ -107,7 +108,7 @@ describe('rule 8: duplicate a trip', () => {
     expect(copy.tripItems.every((i) => !i.packed && !i.toBuy && !i.removedByUser)).toBe(true);
   });
 
-  it('rule 8: every copied line that has a bag is touched, and every other line is not', () => {
+  it('rule 8: every copied line that has a bag is touched, and every other line is not (here none is in another category than its master item)', () => {
     const byName = (name: string) => copy.tripItems.find((i) => i.name === name)!;
     expect(byName('Swimsuit')).toMatchObject({ touched: true }); // in the Suitcase
     expect(byName('Passport')).toMatchObject({ touched: true }); // On me
@@ -282,5 +283,91 @@ describe('rule 8: duplicating a trip with occasions and occasion items', () => {
   it('leaves the source occasions and items exactly as they were', () => {
     expect(wedding.date).toBe('2027-07-03');
     expect(occasionLines[1]).toMatchObject({ packed: true, occasionId: 'occ-wedding' });
+  });
+});
+
+describe('rule 8: a copied line whose category differs from its master item’s category is touched', () => {
+  // Power bank is in Tech and chargers, Ski goggles in Ski gear and Passport in Documents and essentials in the masterfile.
+  const { masterItems: catMasters } = categoryRecords();
+  const catMaster = (id: string) => catMasters.find((m) => m.id === id)!;
+  const catLine = (masterId: string, id: string, extra: Partial<TripItem> = {}): TripItem => ({
+    ...tripItemFromMaster(catMaster(masterId), 'trip-src', testContext()),
+    id,
+    ...extra,
+  });
+  function copyOf(items: TripItem[], over: { masters?: typeof catMasters; occasions?: Occasion[] } = {}) {
+    return duplicateTrip({
+      trip: source,
+      bags,
+      tripItems: items,
+      occasions: over.occasions ?? [],
+      tripTasks: [],
+      masterItems: over.masters ?? catMasters,
+      newStartDate: '2028-07-29',
+      newEndDate: '2028-08-12',
+      ctx: testContext(LATER),
+    }).tripItems;
+  }
+
+  it('marks a line that was moved to another category on the trip, even with no bag, and keeps it in that category', () => {
+    const copied = copyOf([catLine('item-power-bank', 'l-bank', { categoryId: 'cat-docs', touched: true })]);
+    expect(copied[0]).toMatchObject({ name: 'Power bank', categoryId: 'cat-docs', bagId: null, touched: true });
+  });
+
+  it('does not mark a line that is still in its master item’s category, bag or no bag aside', () => {
+    const copied = copyOf([catLine('item-ski-goggles', 'l-goggles', { touched: true, packed: true })]);
+    expect(copied[0]).toMatchObject({ name: 'Ski goggles', categoryId: 'cat-ski', touched: false, packed: false });
+  });
+
+  it('marks the moved line and leaves its neighbours as they were, in one copy', () => {
+    const copied = copyOf([
+      catLine('item-power-bank', 'l-bank', { categoryId: 'cat-docs' }), // moved: touched
+      catLine('item-ski-goggles', 'l-goggles'), // not moved, no bag: not touched
+      catLine('item-passport', 'l-passport', { bagId: 'bag-on-me' }), // not moved, in a bag: touched by the bag
+    ]);
+    expect(copied.map((i) => [i.name, i.touched])).toEqual([
+      ['Power bank', true],
+      ['Ski goggles', false],
+      ['Passport', true],
+    ]);
+  });
+
+  it('marks a moved line that also has a bag, once', () => {
+    const copied = copyOf([catLine('item-power-bank', 'l-bank', { categoryId: 'cat-docs', bagId: 'bag-case' })]);
+    expect(copied[0]).toMatchObject({ touched: true, bagId: expect.stringMatching(/^new-/) });
+  });
+
+  it('marks a moved occasion item, which is also linked to a master item', () => {
+    const wedding = occasions[0];
+    const copied = copyOf([catLine('item-power-bank', 'l-bank-wedding', { categoryId: 'cat-ski', occasionId: 'occ-wedding', occasionDescription: 'Spare' })], {
+      occasions: [wedding],
+    });
+    expect(copied[0]).toMatchObject({ categoryId: 'cat-ski', occasionDescription: 'Spare', touched: true });
+  });
+
+  it('never marks a one-off line for its category: it has no master item to differ from', () => {
+    const oneOff: TripItem = { ...catLine('item-power-bank', 'l-one-off', { categoryId: 'cat-ski' }), masterItemId: null };
+    expect(copyOf([oneOff])[0]).toMatchObject({ masterItemId: null, categoryId: 'cat-ski', touched: false });
+  });
+
+  it('compares with the master item as it is when the trip is duplicated', () => {
+    // Power bank was in Tech and chargers when the line was made. The masterfile has since moved it to Documents and essentials.
+    const moved = catMasters.map((m) => (m.id === 'item-power-bank' ? { ...m, categoryId: 'cat-docs' } : m));
+    const copied = copyOf([catLine('item-power-bank', 'l-bank')], { masters: moved });
+    expect(copied[0]).toMatchObject({ categoryId: 'cat-tech', touched: true });
+    // And a line that matches the master item as it is now is not marked, even if it once differed.
+    expect(copyOf([catLine('item-power-bank', 'l-bank', { categoryId: 'cat-docs' })], { masters: moved })[0].touched).toBe(false);
+  });
+
+  it('leaves out a line whose master item is archived, however its category differs', () => {
+    const archived = catMasters.map((m) => (m.id === 'item-power-bank' ? { ...m, archived: true } : m));
+    expect(copyOf([catLine('item-power-bank', 'l-bank', { categoryId: 'cat-docs' })], { masters: archived })).toEqual([]);
+  });
+
+  it('changes nothing else about the line, and leaves the source line alone', () => {
+    const source1 = catLine('item-power-bank', 'l-bank', { categoryId: 'cat-docs', quantity: 2, note: 'Black', touched: true, packed: true, toBuy: true });
+    const copied = copyOf([source1])[0];
+    expect(copied).toMatchObject({ quantity: 2, note: 'Black', packed: false, toBuy: false, removedByUser: false });
+    expect(source1).toMatchObject({ touched: true, packed: true, toBuy: true });
   });
 });
